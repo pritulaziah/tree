@@ -1,0 +1,19 @@
+# Architecture decisions
+
+## Agreed constraints
+
+- Use Vite, TypeScript, Three.js, TSL and the official Inspector. Require WebGPU. The [renderer](https://threejs.org/docs/pages/WebGPURenderer.html) can select WebGL 2 automatically, so check the actual backend.
+- Separate simulation decisions from presentation. Shared GPU resources are allowed. No headless requirement, WebGL fallback or duplicate CPU solver.
+- Use fixed simulation steps. Camera speed, frame rate and diagnostic views must not change which buds grow.
+- Start with an observer and one maple. Treat later species as parameter profiles with geometry and material variations.
+
+## Proposed decisions for review
+
+| Choice | Reason | Revisit when |
+| --- | --- | --- |
+| Hybrid GPU compute and CPU topology | Parallel field sampling fits the GPU. Ordered graph mutation is easier to inspect in TypeScript. | Readback prevents the reference cadence |
+| Single application thread initially | Avoid an extra message boundary around shared GPU state | Profiling shows CPU topology stalls camera input |
+| Local space colonization with competition | Free-space guidance and light can influence the same shoot | Mirrored sun and shade experiments show weak response |
+| Fixed 100 ms interval | Gives 3,000 model decisions in the reference run | Visible stepping or inadequate growth resolution persists |
+
+A full GPU topology would also need bounded allocation, compaction and stable identity management. A worker-only solver would duplicate compute work if GPU simulation remained mandatory. Neither is part of the initial design.
