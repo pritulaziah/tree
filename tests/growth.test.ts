@@ -322,3 +322,21 @@ test("autumn keeps lateral credit for spring", () => {
   expect(next.buds[3].credit).toBe(0);
   expect(next.buds[1].credit).toBeGreaterThan(0);
 });
+
+test.each([2, 3])(
+  "recovered bud %i shares one lateral grant per axis",
+  (recovered) => {
+    const tree = youngLeader();
+    const other = 5 - recovered;
+    Object.assign(tree.buds[recovered], {
+      credit: 0.82,
+      stress: 15,
+      state: "Dormant",
+    });
+    Object.assign(tree.buds[other], { credit: 0.03, state: "Active" });
+    const next = advance(tree);
+    expect(next.buds[recovered].credit).toBeGreaterThan(0.82);
+    expect(next.buds[other].credit).toBe(0.03);
+    expect(next.buds[other].state).toBe("Dormant");
+  },
+);

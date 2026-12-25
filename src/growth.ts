@@ -359,7 +359,6 @@ function measureDemand(
   updateStress(tree, summary, rates.light * settings.intensity);
   const { roots, distances, lengths } = traceAxes(tree);
   const weights = new Float64Array(summary.buds.length);
-  const developing = new Set<number>();
   const candidates = new Map<
     number,
     { bud: Bud; score: number; weight: number; index: number }
@@ -392,12 +391,9 @@ function measureDemand(
       Math.exp(-distances[i] / 0.6) / (1 + years * 0.03 + parent.order * 0.22);
     const release = 1 - 0.9 * settings.dominance * influence;
     const axis = roots[i];
-    if (bud.credit > 0) {
+    if (bud.credit === 1) {
+      // A blocked shoot can retry without asking for another grant.
       bud.state = "Active";
-      if (bud.credit < 1) {
-        developing.add(axis);
-        weights[index] = weight * release;
-      }
       continue;
     }
 
@@ -413,21 +409,29 @@ function measureDemand(
       sample.transmission *
       sample.demand *
       vigor;
-    if (score > (candidates.get(axis)?.score ?? MIN_LATERAL_SCORE)) {
+    // A recovering bud competes in the same round as ongoing work.
+    // Finish the largest investment first, keeping the other's credit.
+    bud.state = "Dormant";
+    if (!bud.credit && score <= MIN_LATERAL_SCORE) {
+      continue;
+    }
+    const best = candidates.get(axis);
+    if (
+      !best ||
+      bud.credit > best.bud.credit ||
+      (bud.credit === best.bud.credit && score > best.score)
+    ) {
       candidates.set(axis, { bud, score, weight: weight * release, index });
     }
   }
 
-  // Finish one lateral per axis before starting another. A fully funded
-  // but obstructed bud can retry without monopolizing its parent forever.
   if (budget > 0) {
-    for (const [axis, candidate] of candidates) {
-      if (!developing.has(axis)) {
-        candidate.bud.state = "Active";
-        weights[candidate.index] = candidate.weight;
-      }
+    for (const candidate of candidates.values()) {
+      candidate.bud.state = "Active";
+      weights[candidate.index] = candidate.weight;
     }
   }
+
   return {
     weights,
     totalDemand: weights.reduce((sum, value) => sum + value, 0),
