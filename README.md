@@ -56,8 +56,9 @@ type a value and press Enter.
 
 ## Seasons and speed
 
-The year begins in spring. Watch the leaves open, turn red and gold in
-autumn, then disappear in winter. Each season lasts a quarter of the year.
+The year begins in spring. Leaves unfold along their midribs, turn red
+and gold in autumn, then drift down in stages. Winter leaves the crown
+bare. Each season lasts a quarter of the year.
 
 | Speed | One year | 60 years |
 | --- | --- | --- |
@@ -77,7 +78,9 @@ runs out of energy while bare, it cannot open new leaves to recover.
 
 The model uses average seasonal light. It peaks in early summer and
 falls to zero by winter. Only open leaves collect energy and shade
-the shoots below. The visible sun and ground shadows are decorative.
+the shoots below. Seasonal lighting casts shadows on the maple and beneath it.
+Those shadows only affect the image. The Exposure layer displays the
+light sampled by the growth model.
 Changing light availability leaves the scene bright enough to inspect.
 
 ## Documentation
@@ -99,7 +102,7 @@ Changing light availability leaves the scene bright enough to inspect.
   the slowdown in mature trees and the loss of persistently shaded shoots.
 - [ ] Review forks and leaf attachments up close. Save reproducible camera
   positions for gaps or intersections.
-- [ ] Soften ground shadows and check summer and autumn leaf silhouettes.
+- [x] Soften ground shadows and check summer and autumn leaf silhouettes.
 - [ ] Explore how branch weight affects bending.
 - [x] Show sampled exposure independently of leaf area and income.
 
@@ -125,6 +128,12 @@ Changing light availability leaves the scene bright enough to inspect.
 - [ ] Explore pruning, leader removal and light barriers in a gardening mode.
 
 Climate, detailed roots and ecosystems have no scheduled release.
+
+## Bark textures
+
+The renderer uses local WebP copies of the color and normal maps from
+[Bark Brown 02](https://polyhaven.com/a/bark_brown_02) by Rob Tuytel,
+available under [CC0](https://polyhaven.com/license).
 
 ## License
 

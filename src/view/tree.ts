@@ -4,94 +4,25 @@ import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import { SEEDLING_RADIUS, Vector3, transportFrame } from "../model";
 import type { Snapshot } from "../controller";
-import { createMaterials } from "./materials";
+import { buildLeafBlade } from "./leaf";
+import { sceneMaterials } from "./materials";
 import { leafAppearance } from "./seasons";
 import { TICKS_PER_YEAR } from "../time";
 
-function buildLeafBlade(mesh: Mesh) {
-  // Trace half the maple outline from the petiole to the central lobe.
-  // Mirror it without duplicating the two points on the centerline.
-  const edge = [
-    [0, -0.24],
-    [0.018, -0.03],
-    [0.19, -0.065],
-    [0.17, -0.012],
-    [0.38, -0.04],
-    [0.34, 0.005],
-    [0.59, 0.04],
-    [0.36, 0.21],
-    [0.4, 0.24],
-    [0.26, 0.255],
-    [0.55, 0.46],
-    [0.47, 0.445],
-    [0.57, 0.65],
-    [0.395, 0.601],
-    [0.4, 0.67],
-    [0.315, 0.59],
-    [0.3, 0.64],
-    [0.153, 0.41],
-    [0.208, 0.73],
-    [0.156, 0.677],
-    [0.153, 0.82],
-    [0.095, 0.775],
-    [0, 1],
-  ];
-
-  const loop = [
-    ...edge,
-    ...edge
-      .slice(1, -1)
-      .reverse()
-      .map(([x, z]) => [-x, z]),
-  ];
-
-  // Fan triangles out from the midrib, creasing the blade along its length.
-  const positions = [0, 0, 0];
-  const normal = [0, 1, 0];
-  const uv = [0, 0];
-  const indices = [];
-  for (const [i, [x, z]] of loop.entries()) {
-    positions.push(x, 0.19 * Math.abs(x) - 0.12 * z * z, z);
-    normal.push(-Math.sign(x) * 0.24, 1, z * 0.23);
-    uv.push(x, z);
-    indices.push(0, i + 1, 1 + ((i + 1) % loop.length));
-  }
-
-  mesh.setVerticesData("position", positions);
-  mesh.setVerticesData("normal", normal);
-  mesh.setVerticesData("uv", uv);
-  mesh.setIndices(indices);
-
-  // Each triangle starts at the local origin. Measure the folded blade
-  // once so uniform scaling preserves its actual one-sided area.
-  let area = 0;
-  for (let i = 0; i < indices.length; i += 3) {
-    const a = Vector3.FromArray(positions, 3 * indices[i + 1]);
-    const b = Vector3.FromArray(positions, 3 * indices[i + 2]);
-    area += Vector3.Cross(a, b).length() / 2;
-  }
-  return { area, petiole: Vector3.FromArray(positions, 3) };
-}
-
 export function createTreeView(scene: Scene) {
-  const materials = scene.metadata?.materials ?? createMaterials(scene);
-  scene.metadata = { materials };
-
+  const { materials, shadowMap } = sceneMaterials(scene);
   const wood = new Mesh("Wood", scene);
-  const woodShadow = new Mesh("Wood shadow", scene);
   const leaves = new Mesh("Leaves", scene);
-  const leafShadow = new Mesh("Leaf shadow", scene);
-
   wood.material = materials.wood;
-  woodShadow.material = materials.woodShadow;
   leaves.material = materials.leaf;
-  leafShadow.material = materials.leafShadow;
 
+  // Both passes draw the same buffers, including the current leaf instances.
+  shadowMap.renderList = [wood, leaves];
+  shadowMap.setMaterialForRendering(wood, materials.caster);
+  shadowMap.setMaterialForRendering(leaves, materials.leafCaster);
   const blade = buildLeafBlade(leaves);
-  buildLeafBlade(leafShadow);
-  for (const mesh of [wood, woodShadow, leaves, leafShadow]) {
-    mesh.alwaysSelectAsActiveMesh = true;
-  }
+  wood.alwaysSelectAsActiveMesh = true;
+  leaves.alwaysSelectAsActiveMesh = true;
 
   let lastSignature = "";
   let segmentCount = 0;
@@ -116,12 +47,13 @@ export function createTreeView(scene: Scene) {
       return;
     }
     lastSignature = signature;
+    shadowMap.resetRefreshCounter();
 
     const resize = segmentCount !== tree.segments.length;
-    const { tips, tangents } = updateWood(state, wood, woodShadow, resize);
+    const { tips, tangents } = updateWood(state, wood, resize);
     segmentCount = tree.segments.length;
 
-    updateLeaves(state, leaves, leafShadow, tips, tangents, matrix, blade);
+    updateLeaves(state, leaves, tips, tangents, matrix, blade);
   };
 }
 
@@ -168,12 +100,7 @@ function woodPath(state: Snapshot) {
 }
 
 // Both rings and petioles use the interpolated tips so they stay connected.
-function updateWood(
-  state: Snapshot,
-  wood: Mesh,
-  woodShadow: Mesh,
-  resize: boolean,
-) {
+function updateWood(state: Snapshot, wood: Mesh, resize: boolean) {
   const { segments } = state.tree;
   const { tips, tangents, radii } = woodPath(state);
   const stride = circle.length;
@@ -183,12 +110,18 @@ function updateWood(
   const uv = resize ? new Float32Array(vertexCount * 2) : null;
   const indices: number[] = [];
   const frames: Vector3[] = [];
+  const distances = new Float32Array(segments.length);
 
   for (const [i, segment] of segments.entries()) {
     const parent = segment.parentId - 1;
     const base = tips[parent] ?? Vector3.Zero();
     const tip = tips[i];
     const continues = segments[parent]?.order === segment.order;
+
+    // Follow chord lengths along each axis so bark grain also runs along
+    // horizontal limbs. Use the final chord to keep UVs stable during growth.
+    const startDistance = continues ? distances[parent] : 0;
+    distances[i] = startDistance + Vector3.Distance(base, segment.tip);
     const length = Vector3.Distance(base, tip);
     const end = tangents[i];
     let start = end;
@@ -263,7 +196,8 @@ function updateWood(
         for (let side = 0; side < stride; side++) {
           const vertex = first + side;
           uv[2 * vertex] = side / SIDES;
-          uv[2 * vertex + 1] = base.y + t * (segment.tip.y - base.y);
+          uv[2 * vertex + 1] =
+            startDistance + t * (distances[i] - startDistance);
           if (ring < RINGS - 1 && side < SIDES) {
             indices.push(
               vertex,
@@ -277,20 +211,25 @@ function updateWood(
         }
       }
     }
+    // Close the tip so a bare shoot is solid when viewed from above.
+    if (uv) {
+      const cap = ((i + 1) * RINGS - 1) * stride;
+      for (let side = 1; side < SIDES - 1; side++) {
+        indices.push(cap, cap + side, cap + side + 1);
+      }
+    }
     frames.push(right);
   }
 
   // UVs and indices stay fixed while only length and thickness change.
-  for (const mesh of [wood, woodShadow]) {
-    if (uv) {
-      mesh.setVerticesData("position", positions, true);
-      mesh.setVerticesData("normal", normals, true);
-      mesh.setVerticesData("uv", uv);
-      mesh.setIndices(indices);
-    } else {
-      mesh.updateVerticesData("position", positions);
-      mesh.updateVerticesData("normal", normals);
-    }
+  if (uv) {
+    wood.setVerticesData("position", positions, true);
+    wood.setVerticesData("normal", normals, true);
+    wood.setVerticesData("uv", uv);
+    wood.setIndices(indices);
+  } else {
+    wood.updateVerticesData("position", positions);
+    wood.updateVerticesData("normal", normals);
   }
 
   return { tips, tangents };
@@ -299,13 +238,12 @@ function updateWood(
 function updateLeaves(
   state: Snapshot,
   leaves: Mesh,
-  leafShadow: Mesh,
   tips: Vector3[],
   tangents: Vector3[],
   matrix: Matrix,
   blade: ReturnType<typeof buildLeafBlade>,
 ) {
-  const { tree, fraction } = state;
+  const { tree } = state;
   const segments = tree.segments;
 
   const matrices = new Float32Array(tree.leaves.length * 16);
@@ -317,8 +255,10 @@ function updateLeaves(
     const segment = segments[i];
     const attachment = tips[i];
 
-    const age = tree.tick - segment.birthTick + fraction;
-    const { seed, open, area, visible } = leafAppearance(state, leaf);
+    const { seed, maturity, release, area, visible } = leafAppearance(
+      state,
+      leaf,
+    );
     if (!visible) {
       continue;
     }
@@ -333,12 +273,23 @@ function updateLeaves(
       .scale(Math.cos(segment.angle))
       .add(Vector3.Cross(axis, frame).scale(Math.sin(segment.angle)))
       .scale(leaf.side);
-    const forward = right
-      .scale(open)
-      .add(axis.scale(1.1 - open * 0.9))
-      .add(new Vector3(0, 0.48 - seed, 0))
+
+    // Orient the expanded leaf once, then carry its frame back toward
+    // the bud. Crossing the bud direction with world up can flip a leaf.
+    const extended = right
+      .add(axis.scale(0.26))
+      .add(new Vector3(0, 0.21 - 0.64 * seed, 0))
       .normalize();
-    const side = Vector3.Cross(leaf.normal, forward).normalize();
+    const forward = Vector3.Lerp(
+      axis,
+      extended,
+      0.16 + 0.84 * Math.sqrt(maturity),
+    ).normalize();
+    let lateral = Vector3.Cross(leaf.normal, extended);
+    if (lateral.lengthSquared() < 1e-8) {
+      lateral = Vector3.Cross(axis, extended);
+    }
+    const side = transportFrame(lateral.normalize(), extended, forward);
     const normal = Vector3.Cross(forward, side).normalize();
 
     const size = Math.sqrt(area / blade.area);
@@ -353,30 +304,27 @@ function updateLeaves(
     matrix.setTranslation(attachment.subtract(offset));
     matrix.copyToArray(matrices, visibleCount * 16);
 
-    // Opposite leaves share one sampling position. The second lane
-    // holds exposure independently of how much area earned income.
+    // The two leaves at a node share the last sampled exposure.
     const sample = state.display;
     const light = sample?.values[sample.slots.size * 8 + 4 * i + 1];
     const exposure = state.settings.exposure ? (light ?? -1) : 0.8;
-    detail.set([seed, Math.min(1, age / 35), exposure, 0], 4 * visibleCount++);
+    detail.set([seed, maturity, exposure, release], 4 * visibleCount++);
   }
 
-  for (const mesh of [leaves, leafShadow]) {
-    mesh.setEnabled(visibleCount > 0);
-    if (!visibleCount) {
-      continue;
-    }
-    mesh.thinInstanceSetBuffer(
-      "matrix",
-      matrices.subarray(0, 16 * visibleCount),
-      16,
-      false,
-    );
-    mesh.thinInstanceSetBuffer(
-      "detail",
-      detail.subarray(0, 4 * visibleCount),
-      4,
-      false,
-    );
+  leaves.setEnabled(visibleCount > 0);
+  if (!visibleCount) {
+    return;
   }
+  leaves.thinInstanceSetBuffer(
+    "matrix",
+    matrices.subarray(0, 16 * visibleCount),
+    16,
+    false,
+  );
+  leaves.thinInstanceSetBuffer(
+    "detail",
+    detail.subarray(0, 4 * visibleCount),
+    4,
+    false,
+  );
 }

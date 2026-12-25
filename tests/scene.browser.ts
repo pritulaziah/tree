@@ -1,3 +1,4 @@
+import "@babylonjs/core/Engines/WebGPU/Extensions/engine.readTexture";
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { test, expect, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -10,6 +11,7 @@ import { Controller } from "../src/controller";
 import { Fields } from "../src/gpu/fields";
 import { defaults } from "../src/maple";
 import { createEnvironment } from "../src/view/environment";
+import { leafAppearance } from "../src/view/seasons";
 import { createTreeView } from "../src/view/tree";
 
 test("wheel input on the canvas keeps following the growing maple", async () => {
@@ -136,7 +138,7 @@ test("Free holds through reset and returns smoothly to Follow while paused", asy
   }
 });
 
-test("biological light settings leave the sky and shadows alone", async () => {
+test("biological light settings leave bark lighting and shadows alone", async () => {
   const scene = await openScene(document.createElement("canvas"));
   const controller = new Controller(
     new Fields(scene.getEngine() as WebGPUEngine),
@@ -144,16 +146,17 @@ test("biological light settings leave the sky and shadows alone", async () => {
   );
   const updateEnvironment = createEnvironment(scene);
   try {
-    const sky = vi.spyOn(scene.metadata.materials.sky, "setVector3");
-    const shadow = vi.spyOn(scene.metadata.materials.woodShadow, "setVector3");
+    expect(scene.meshes.map((mesh) => mesh.name)).toEqual(["Shadow receiver"]);
+    const wood = vi.spyOn(scene.metadata.materials.wood, "setVector3");
+    const shadow = vi.spyOn(scene.metadata.materials.caster, "setVector3");
     updateEnvironment(controller.state);
-    const initial = sky.mock.calls.find(([key]) => key === "solar")![1];
+    const initial = wood.mock.calls.find(([key]) => key === "solar")![1];
     expect(initial).toBeDefined();
-    sky.mockClear();
+    wood.mockClear();
     shadow.mockClear();
     controller.send({ type: "Edit", values: { intensity: 0, absorption: 2 } });
     updateEnvironment(controller.state);
-    expect(sky).toHaveBeenCalledWith("solar", initial);
+    expect(wood).toHaveBeenCalledWith("solar", initial);
     expect(shadow).toHaveBeenCalledWith("solar", initial);
   } finally {
     scene.getEngine().dispose();
@@ -216,13 +219,96 @@ test("joins consecutive rings", async () => {
   controller.previewSeason(0.875);
   drawTree(controller.state);
   expect(leaves.isEnabled()).toBe(false);
-  expect(scene.getMeshByName("Leaf shadow")!.isEnabled()).toBe(false);
+  const casters = scene.customRenderTargets[0].renderList!;
+  expect(casters).toContain(leaves);
+  expect(casters.filter((mesh) => mesh.isEnabled())).toEqual([trunk]);
   controller.previewSeason(0.625);
   drawTree(controller.state);
   expect(leaves.isEnabled()).toBe(true);
-  expect(scene.getMeshByName("Leaf shadow")!.isEnabled()).toBe(true);
+  expect(casters.filter((mesh) => mesh.isEnabled())).toEqual([trunk, leaves]);
   expect(controller.state.tree.tick).toBe(age);
   scene.getEngine().dispose();
+});
+
+test("the sun depth pass sees the open canopy and clears it in winter", async () => {
+  const scene = await openScene(document.createElement("canvas"));
+  const engine = scene.getEngine() as WebGPUEngine;
+  const controller = new Controller(new Fields(engine), defaults);
+  try {
+    const environment = createEnvironment(scene);
+    const tree = createTreeView(scene);
+    const map = scene.customRenderTargets[0];
+    map.resize(512);
+    controller.send({ type: "Pause" });
+
+    // A single known leaf separates canopy coverage from stem coverage.
+    const state = controller.state;
+    state.tree.segments[0].tip.y = 1;
+    state.tree.leaves = [
+      {
+        id: 1,
+        segmentId: 1,
+        normal: new Vector3(0, 1, 0),
+        area: 0.012,
+        capacity: 0.012,
+        side: 1,
+      },
+    ];
+
+    function render(phase: number) {
+      controller.previewSeason(phase);
+      engine.beginFrame();
+      environment(state);
+      tree(state);
+      scene.render();
+      engine.endFrame();
+    }
+
+    async function coverage(phase: number) {
+      render(phase);
+      await scene.whenReadyAsync();
+      render(phase);
+      const pixels = await map.readPixels(0, 0, null, true, true);
+      if (!pixels) {
+        throw Error("Could not read the canopy depth texture");
+      }
+      // R16F stores reverse depth. An untouched texel is exactly zero.
+      const depth = new Uint16Array(
+        pixels.buffer,
+        pixels.byteOffset,
+        pixels.byteLength / 2,
+      );
+      let count = 0;
+      let last = 0;
+      for (const [i, value] of depth.entries()) {
+        if (value > 0) {
+          last = i;
+          count++;
+        }
+      }
+      expect(count).toBeGreaterThan(0);
+      expect(count).toBeLessThan(depth.length / 2);
+      return { count, top: Math.floor(last / map.getSize().width) };
+    }
+
+    const summer = await coverage(0.375);
+    const winter = await coverage(0.875);
+    expect(summer.count).toBeGreaterThan(winter.count);
+    expect(await coverage(0.375)).toEqual(summer);
+
+    // Isolate the leaf. A blade that only shrinks on its branch would
+    // remain near the top of the light volume throughout leaf fall.
+    map.renderList = [scene.getMeshByName("Leaves")!];
+    const { release } = leafAppearance(state, state.tree.leaves[0]);
+    const attached = await coverage(release);
+    const landed = await coverage(release + 0.023);
+    expect(attached.top - landed.top).toBeGreaterThan(map.getSize().height / 4);
+    expect(await coverage(release)).toEqual(attached);
+  } finally {
+    controller.invalidate();
+    controller.fields.dispose();
+    engine.dispose();
+  }
 });
 
 test("the root flare develops with the trunk and eases into the first node", async () => {
@@ -296,7 +382,7 @@ test("wood curves through a bend and the shadow follows the same surface", async
     expect(Vector3.Distance(center(rings - 1), base.tip)).toBeLessThan(1e-6);
     expect(Vector3.Distance(center(2 * rings - 1), tip)).toBeLessThan(1e-6);
     expect(
-      scene.getMeshByName("Wood shadow")!.getVerticesData("position"),
+      scene.customRenderTargets[0].renderList![0].getVerticesData("position"),
     ).toEqual(positions);
   } finally {
     engine.dispose();
@@ -393,7 +479,16 @@ test("the rendered blade has the area used for light collection", async () => {
           matrix,
         );
       let measured = 0;
+      let consistent = true;
       for (let i = 0; i < indices.length; i += 3) {
+        // The outline must wind once around the petiole. A reversed
+        // triangle doubles up a tooth and overstates the blade area.
+        const p = (j: number) =>
+          Vector3.FromArray(positions, 3 * indices[i + j]);
+        const cross = Vector3.Cross(p(1).subtract(p(0)), p(2).subtract(p(0)));
+        if (cross.y >= 0) {
+          consistent = false;
+        }
         const a = vertex(i);
         measured +=
           Vector3.Cross(
@@ -401,6 +496,7 @@ test("the rendered blade has the area used for light collection", async () => {
             vertex(i + 2).subtract(a),
           ).length() / 2;
       }
+      expect(consistent).toBe(true);
       expect(measured).toBeCloseTo(leaf.area, 7);
       expect(
         Vector3.Distance(vertex(1), state.tree.segments[0].tip),

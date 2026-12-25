@@ -193,7 +193,7 @@ test.each([
   { absorption: 2.01 },
   { bark: 2 },
   { translucency: -0.01 },
-  { glow: 1.1 },
+  { translucency: 1.1 },
   { speed: 1.5 },
 ])("invalid settings are rejected atomically %o", (values) => {
   const c = new Controller({} as any, defaults);

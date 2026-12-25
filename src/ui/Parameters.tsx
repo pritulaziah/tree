@@ -304,7 +304,6 @@ function Parameters({ controller, camera, settings }: ParameterPanelProps) {
           "Leaf translucency",
           "Adjust light visible through backlit leaves.",
         )}
-        {range("glow", "Sky glow", "Adjust the glow around the sun.")}
       </Group>
       <Group title="Layers">
         <div className="layer-switches">

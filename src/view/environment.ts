@@ -1,9 +1,9 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { CameraControls } from "./camera";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
-import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
-import { Vector4 } from "@babylonjs/core/Maths/math.vector";
-import { createMaterials } from "./materials";
+import { Color4 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { sceneMaterials } from "./materials";
 import type { Snapshot } from "../controller";
 import { seasonalDirection } from "./seasons";
 
@@ -11,25 +11,32 @@ export function createEnvironment(
   scene: Scene,
   controls = new CameraControls(scene),
 ) {
-  const materials = scene.metadata?.materials ?? createMaterials(scene);
-  scene.metadata = { materials };
+  const { materials, shadowMap } = sceneMaterials(scene);
 
-  const sky = CreateSphere("Sky", { diameter: 490, segments: 24 }, scene);
-  sky.material = materials.sky;
-  sky.alwaysSelectAsActiveMesh = true;
-
-  const meadow = CreateGround("Ground", { width: 120, height: 120 }, scene);
-  meadow.material = materials.ground;
+  // The floor matches the clear color exactly outside the shadow.
+  const background = new Vector3(0.86, 0.875, 0.865);
+  scene.clearColor = new Color4(background.x, background.y, background.z, 1);
+  const floor = CreateGround(
+    "Shadow receiver",
+    { width: 120, height: 120 },
+    scene,
+  );
+  floor.material = materials.ground;
+  floor.isPickable = false;
+  materials.ground.setVector3("background", background);
 
   return (state: Snapshot) => {
     const settings = state.settings;
-
-    // The sky and projected shadows follow the displayed season only.
+    // A paused camera orbit doesn't move the light or the leaves.
+    // The tree view invalidates this cache on edits and timeline scrubs.
+    const refreshRate = state.status === "Paused" ? 0 : 1;
+    if (shadowMap.refreshRate !== refreshRate) {
+      shadowMap.refreshRate = refreshRate;
+    }
     const direction = seasonalDirection(state.season);
-    const style = new Vector4(
+    const style = new Vector3(
       settings.bark,
       settings.translucency,
-      settings.glow,
       +settings.exposure,
     );
 
@@ -46,12 +53,13 @@ export function createEnvironment(
 
     controls.update(height, spread);
 
-    for (const material of Object.values(materials) as ReturnType<
-      typeof createMaterials
-    >["wood"][]) {
+    // Bound the tree for every solar elevation, including open leaf tips.
+    const extent = Math.hypot(height, 2 * spread) + 0.48;
+    for (const material of Object.values(materials)) {
+      material.setFloat("extent", extent);
       material.setVector3("solar", direction);
       material.setFloat("season", state.season);
-      material.setVector4("style", style);
+      material.setVector3("style", style);
       material.setFloat("scale", height);
       material.setVector3("cameraPosition", scene.activeCamera!.position);
     }

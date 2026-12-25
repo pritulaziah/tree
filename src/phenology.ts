@@ -49,7 +49,10 @@ export function leafOpening(tree: Tree, leaf: Leaf, phase: number) {
   const unfolding = smoothStep(0, 0.11, phase - seed * 0.11);
   // The GPU reads the previous revision. Close even the latest leaves
   // before the final autumn tick so the first winter sample is bare.
-  const shedding = smoothStep(0.61, 0.64, phase - seed * 0.1);
+  const firstRelease = 0.61;
+  const delay = seed * 0.1;
+  const release = firstRelease + delay;
+  const shedding = smoothStep(firstRelease, 0.64, phase - delay);
 
-  return { seed, fraction: unfolding * (1 - shedding) };
+  return { seed, release, unfolding, fraction: unfolding * (1 - shedding) };
 }

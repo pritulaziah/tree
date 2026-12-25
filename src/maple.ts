@@ -25,7 +25,6 @@ export const defaults = {
   // Appearance and diagnostics do not affect growth.
   bark: 0.8,
   translucency: 0.65,
-  glow: 0.7,
   skeleton: false,
   buds: false,
   attractors: false,
@@ -59,7 +58,6 @@ export const ranges = {
   absorption: [0, 2],
   bark: [0, 1],
   translucency: [0, 1],
-  glow: [0, 1],
 } as const satisfies Record<RangeSetting, readonly [number, number]>;
 
 export function validSeed(seed: number) {

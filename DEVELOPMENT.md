@@ -44,6 +44,27 @@ Follow a single growth step through the application.
    Simulation changes go through the controller and camera actions go
    directly to the orbit controls. Keep the frame loop outside React.
 
+## Render the maple
+
+The visible tree and its shadow pass share the same wood mesh and leaf
+instances. [Projection](src/view/projection.wgsl) maps the tree to a
+2048 × 2048 R16F texture. Reverse depth puts the nearest caster at the
+largest depth. Zero means open sky, even when the ground projects past
+the back of the light volume. Keep this pass independent of exposure
+sampling in the simulation.
+
+The leaf and its shadow share [vertex motion](src/view/surface.vertex.wgsl).
+The four instance values are color variation, opening progress, sampled
+exposure and release phase. Fold the two blade halves around their shared
+midrib so opening preserves the area paid for by the model. The renderer
+uses seasonal time for leaf fall. Pausing or scrubbing the timeline must
+reproduce the same pose without changing tree state.
+
+[Materials](src/view/materials.ts) imports two local 1024 × 1024
+WebP textures for the bark. Vite emits them as separate assets outside
+the JavaScript budget. The neutral shadow receiver matches the clear
+color. It needs no sky, landscape geometry or ground textures.
+
 ## Inspect a local scene
 
 Append `?inspector` to the Vite development URL on localhost, 127.0.0.1
