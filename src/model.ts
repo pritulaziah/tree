@@ -43,6 +43,30 @@ export interface Bud {
   /** Failed extensions including the first, unobstructed steering proposal. */
   blockedAttempts?: number;
   lateral: boolean;
+  /** Setting used for the departure angle of an unopened lateral. */
+  departureAngle?: number;
+}
+
+// An angle edit rotates an unopened bud in its original radial plane.
+// The GPU and the growth step must use the same heading on the edit tick.
+export function budHeading(tree: Tree, bud: Bud, degrees: number) {
+  if (
+    !bud.lateral ||
+    bud.departureAngle === undefined ||
+    bud.departureAngle === degrees ||
+    !living(bud)
+  ) {
+    return bud.axis;
+  }
+
+  const parent = tree.segments[bud.segmentId - 1];
+  const base = tree.segments[parent.parentId - 1]?.tip ?? Vector3.Zero();
+  const stem = parent.tip.subtract(base).normalize();
+  const side = bud.axis
+    .subtract(stem.scale(Vector3.Dot(stem, bud.axis)))
+    .normalize();
+  const angle = (degrees * Math.PI) / 180;
+  return stem.scale(Math.cos(angle)).add(side.scale(Math.sin(angle)));
 }
 
 export interface Leaf {

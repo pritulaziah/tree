@@ -1,7 +1,13 @@
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { ComputeShader } from "@babylonjs/core/Compute/computeShader";
 import { StorageBuffer } from "@babylonjs/core/Buffers/storageBuffer";
-import { canClaimSpace, living, type Tree, type Bud } from "../model";
+import {
+  budHeading,
+  canClaimSpace,
+  living,
+  type Tree,
+  type Bud,
+} from "../model";
 import type { Settings } from "../maple";
 import { seasonalLight } from "../phenology";
 import { yearPhase } from "../time";
@@ -166,7 +172,10 @@ export class Fields {
       // ownership without removing its exposure or its readback slot.
       tip.toArray(positions, 4 * i);
       positions[4 * i + 3] = "area" in organ ? organ.area : organ.id;
-      ("axis" in organ ? organ.axis : organ.normal).toArray(axes, 4 * i);
+      ("axis" in organ
+        ? budHeading(tree, organ, settings.angle)
+        : organ.normal
+      ).toArray(axes, 4 * i);
       axes[4 * i + 3] =
         "lateral" in organ && !canClaimSpace(tree, organ)
           ? -1

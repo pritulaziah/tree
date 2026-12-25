@@ -1,6 +1,7 @@
 import {
   Vector3,
   validate,
+  budHeading,
   transportFrame,
   MIN_LATERAL_SCORE,
   MAX_ATTEMPTS,
@@ -163,7 +164,7 @@ function extend(tree: Tree, source: Bud, axis: Vector3, settings: Settings) {
     angle,
   });
 
-  attachBudsAndLeaves(tree, segmentId, direction, angle, settings, random(2));
+  attachBudsAndLeaves(tree, segmentId, direction, angle, settings);
 }
 
 function shootDirection(
@@ -173,6 +174,11 @@ function shootDirection(
   axis: Vector3,
   order: number,
 ) {
+  // Establish the fork at the selected angle. Subsequent internodes
+  // respond to light and space. A collision may force an alternate exit.
+  if (source.lateral) {
+    return source.axis;
+  }
   if (order === 0) {
     return axis.add(Vector3.Up().scale(2.4)).normalize();
   }
@@ -216,7 +222,6 @@ function attachBudsAndLeaves(
   direction: Vector3,
   angle: number,
   settings: Settings,
-  angleVariation: number,
 ) {
   function addBud(axis: Vector3, lateral: boolean) {
     tree.buds.push({
@@ -227,6 +232,7 @@ function attachBudsAndLeaves(
       state: lateral ? "Dormant" : "Active",
       stress: 0,
       lateral,
+      departureAngle: lateral ? settings.angle : undefined,
     });
   }
 
@@ -237,7 +243,7 @@ function attachBudsAndLeaves(
   const right = tangent
     .scale(Math.cos(angle))
     .add(Vector3.Cross(direction, tangent).scale(Math.sin(angle)));
-  const branchAngle = (settings.angle + 6 * (angleVariation - 0.5)) * rad;
+  const branchAngle = settings.angle * rad;
 
   for (const side of [-1, 1]) {
     addBud(
@@ -624,7 +630,13 @@ export function grow(tree: Tree, summary: Summary, settings: Settings): Tree {
     tick: tree.tick + 1,
     revision: tree.revision + 1,
     segments: tree.segments.map((v) => ({ ...v })),
-    buds: tree.buds.map((v) => ({ ...v })),
+    buds: tree.buds.map((bud) => {
+      const axis = budHeading(tree, bud, settings.angle);
+      if (axis === bud.axis) {
+        return { ...bud };
+      }
+      return { ...bud, axis, departureAngle: settings.angle };
+    }),
     leaves: tree.leaves.map((v) => ({ ...v })),
   };
 

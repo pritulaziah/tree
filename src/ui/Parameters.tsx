@@ -246,7 +246,7 @@ function Parameters({ controller, camera, settings }: ParameterPanelProps) {
           "Branch angle (°)",
           10,
           85,
-          "Set the angle between a new lateral shoot and its parent.",
+          "Set the departure angle for unopened buds. A blocked shoot may turn to find room.",
           1,
         )}
         {range(

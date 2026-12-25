@@ -38,7 +38,8 @@ export function siblingsOverlap(
   const shorter =
     first.lengthSquared() <= second.lengthSquared() ? first : second;
   const longer = shorter === first ? b : a;
-  const reach = Math.min(shorter.length(), 4 * clearance);
+  // Six combined radii let the narrowest 10° fork separate naturally.
+  const reach = Math.min(shorter.length(), 6 * clearance);
   const test = base.add(shorter.normalize().scale(reach));
   return distanceToWoodSquared(test, base, longer) < clearance ** 2;
 }
