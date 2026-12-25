@@ -1,6 +1,5 @@
 import { Vector3, type Tree } from "../model";
 import type { Settings } from "../maple";
-import type { Sun } from "../sun";
 import type { Fields } from "./fields";
 import ownership from "./ownership.wgsl?raw";
 import reduction from "./reduction.wgsl?raw";
@@ -27,10 +26,9 @@ export type Summary = {
 export async function sample(
   fields: Fields,
   tree: Tree,
-  sun: Sun,
   settings: Settings,
 ): Promise<Summary> {
-  await fields.dispatch(tree, sun, settings);
+  await fields.dispatch(tree, settings);
   const budCount = fields.buds.length;
   const pointCount = tree.points.length;
   const segmentCount = tree.segments.length;
@@ -41,7 +39,7 @@ export async function sample(
   fields.buffer("owners", pointCount);
   fields.buffer("freeSpace", 4 * budCount);
 
-  // Two vec4s per bud (direction, exposure and demand), then one per segment.
+  // Two vec4s per bud (direction, exposure and demand), then income and exposure per segment.
   const summaryLanes = 8 * budCount + 4 * segmentCount;
   fields.buffer("summary", summaryLanes);
 

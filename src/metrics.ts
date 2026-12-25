@@ -1,5 +1,5 @@
 import type { Snapshot } from "./controller";
-import { TICK_MS } from "./time";
+import { PLAYBACK_TICK_MS } from "./time";
 
 export type Metrics = { fps: number; speed: number; lagging: boolean };
 
@@ -9,6 +9,8 @@ type WindowState = Metrics & {
   tick: number;
   run: number;
   last: number;
+  requestedSpeed: number;
+  status: Snapshot["status"];
 };
 // A snapshot is reused for one controller. Reset the window when its run changes.
 const samples = new WeakMap<Snapshot, WindowState>();
@@ -18,10 +20,14 @@ export function recordFrame(nowMs: number, state: Snapshot): Metrics {
   if (
     !windowStats ||
     windowStats.run !== state.tree.runId ||
+    windowStats.requestedSpeed !== state.settings.speed ||
+    windowStats.status !== state.status ||
     nowMs < windowStats.last
   ) {
     windowStats = {
       run: state.tree.runId,
+      requestedSpeed: state.settings.speed,
+      status: state.status,
       started: nowMs,
       frames: 0,
       tick: state.tree.tick,
@@ -40,7 +46,7 @@ export function recordFrame(nowMs: number, state: Snapshot): Metrics {
   // Measure committed ticks over two seconds to smooth short readback stalls.
   if (elapsedMs >= 2000) {
     windowStats.speed =
-      ((state.tree.tick - windowStats.tick) * TICK_MS) / elapsedMs;
+      ((state.tree.tick - windowStats.tick) * PLAYBACK_TICK_MS) / elapsedMs;
     windowStats.fps = (1000 * windowStats.frames) / elapsedMs;
     windowStats.lagging =
       state.status === "Running" &&

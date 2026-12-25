@@ -7,7 +7,7 @@ attribute detail: vec4f;
 #include<instancesDeclaration>
 
 uniform viewProjection: mat4x4f;
-uniform solar: vec4f;
+uniform solar: vec3f;
 uniform shadow: f32;
 
 varying worldPosition: vec3f;
@@ -28,9 +28,9 @@ fn main(input: VertexInputs) -> FragmentInputs {
 #endif
 
     if (uniforms.shadow > 0.5) {
-        // Project the live silhouette onto the meadow. Limit its length near
-        // sunrise and raise it slightly to avoid fighting the ground depth.
-        position -= uniforms.solar.xyz * position.y / max(0.09, uniforms.solar.y);
+        // Project along the seasonal light direction and lift the shadow
+        // slightly to avoid fighting the ground depth.
+        position -= uniforms.solar * position.y / uniforms.solar.y;
         position.y = 0.0003;
     }
 

@@ -136,7 +136,7 @@ test("Free holds through reset and returns smoothly to Follow while paused", asy
   }
 });
 
-test("advance filters rapid changes at normal playback speed and settles at the target", async () => {
+test("biological light settings leave the sky and shadows alone", async () => {
   const scene = await openScene(document.createElement("canvas"));
   const controller = new Controller(
     new Fields(scene.getEngine() as WebGPUEngine),
@@ -144,21 +144,17 @@ test("advance filters rapid changes at normal playback speed and settles at the 
   );
   const updateEnvironment = createEnvironment(scene);
   try {
-    updateEnvironment({
-      ...controller.state,
-      sun: { ...controller.state.sun, direct: 1 },
-    });
-    const night = {
-      ...controller.state,
-      sun: { ...controller.state.sun, direct: 0, daylight: 0 },
-    };
-    updateEnvironment({ ...night, status: "Advancing" });
-
-    expect(scene.metadata.daylight).toBeGreaterThan(0);
-    expect(scene.metadata.daylight).toBeLessThan(1);
-    updateEnvironment({ ...night, status: "Paused" });
-
-    expect(scene.metadata.daylight).toBe(0);
+    const sky = vi.spyOn(scene.metadata.materials.sky, "setVector3");
+    const shadow = vi.spyOn(scene.metadata.materials.woodShadow, "setVector3");
+    updateEnvironment(controller.state);
+    const initial = sky.mock.calls.find(([key]) => key === "solar")![1];
+    expect(initial).toBeDefined();
+    sky.mockClear();
+    shadow.mockClear();
+    controller.send({ type: "Edit", values: { intensity: 0, absorption: 2 } });
+    updateEnvironment(controller.state);
+    expect(sky).toHaveBeenCalledWith("solar", initial);
+    expect(shadow).toHaveBeenCalledWith("solar", initial);
   } finally {
     scene.getEngine().dispose();
   }
@@ -181,6 +177,7 @@ test("joins consecutive rings", async () => {
       }
     }),
   );
+  controller.previewSeason(0.375);
   drawTree(controller.state);
   updateEnvironment(controller.state);
   scene.render();
@@ -215,12 +212,15 @@ test("joins consecutive rings", async () => {
 
   expect(trunk.getVerticesData("position")).toEqual(before);
   expect(scene.getMeshByName("Leaves")?.hasThinInstances).toBeTruthy();
-  updateEnvironment({
-    ...controller.state,
-    sun: { ...controller.state.sun, direct: 0, daylight: 0 },
-  });
-
-  expect(scene.metadata.daylight).toBe(0);
+  controller.previewSeason(0.875);
+  drawTree(controller.state);
+  expect(leaves.isEnabled()).toBe(false);
+  expect(scene.getMeshByName("Leaf shadow")!.isEnabled()).toBe(false);
+  controller.previewSeason(0.625);
+  drawTree(controller.state);
+  expect(leaves.isEnabled()).toBe(true);
+  expect(scene.getMeshByName("Leaf shadow")!.isEnabled()).toBe(true);
+  expect(controller.state.tree.tick).toBe(age);
   scene.getEngine().dispose();
 });
 

@@ -1,16 +1,19 @@
-uniform solar: vec4f;
+uniform solar: vec3f;
+uniform season: f32;
 uniform style: vec4f;
 varying ray: vec3f;
 
-fn skyGradient(ray: vec3f, sunHeight: f32, daylight: f32) -> vec3f {
-    // Warm the horizon first. The zenith keeps its blue until night falls.
+fn skyGradient(ray: vec3f, sunHeight: f32) -> vec3f {
+    // A low sun warms the horizon.
     let twilight = 1.0 - smoothstep(0.0, 0.5, sunHeight);
     let altitude = pow(max(ray.y, 0.0), 0.57);
     let horizon = mix(vec3f(0.94, 0.95, 0.82), vec3f(1, 0.70, 0.45), twilight);
-    let daySky = mix(horizon, vec3f(0.23, 0.60, 0.83), altitude);
-    let nightSky = mix(vec3f(0.17, 0.235, 0.36), vec3f(0.025, 0.063, 0.155), altitude);
+    // A paler sky accompanies the colder, lower winter sun.
+    let winter = 1.0 - smoothstep(0.0, 0.15, uniforms.season)
+        + smoothstep(0.68, 0.85, uniforms.season);
+    let zenith = mix(vec3f(0.23, 0.60, 0.83), vec3f(0.52, 0.65, 0.76), winter);
 
-    return mix(nightSky, daySky, daylight);
+    return mix(horizon, zenith, altitude);
 }
 
 fn ridgeMask(ray: vec3f) -> f32 {
@@ -25,11 +28,10 @@ fn ridgeMask(ray: vec3f) -> f32 {
 @fragment
 fn main(input: FragmentInputs) -> FragmentOutputs {
     let ray = normalize(fragmentInputs.ray);
-    let sun = uniforms.solar.xyz;
-    let daylight = uniforms.solar.w;
+    let sun = uniforms.solar;
 
-    let sky = skyGradient(ray, sun.y, daylight);
-    let hills = mix(vec3f(0.197, 0.277, 0.40), vec3f(0.64, 0.71, 0.61), daylight);
+    let sky = skyGradient(ray, sun.y);
+    let hills = vec3f(0.64, 0.71, 0.61);
     let landscape = mix(sky, hills, 0.36 * ridgeMask(ray));
 
     // Angular separation controls both the sharp disk and its wider halo.
@@ -38,7 +40,7 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
         exp(-separation * 5.0) * 0.58 + 0.78 * exp(-separation * 18.0)
     );
     let disk = 1.0 - smoothstep(0.023, 0.027, separation);
-    let sunlight = vec3f(1, 0.79, 0.49) * daylight * (glow + disk);
+    let sunlight = vec3f(1, 0.79, 0.49) * (glow + disk);
 
     fragmentOutputs.color = vec4f(landscape + sunlight, 1);
 }

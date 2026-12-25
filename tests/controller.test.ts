@@ -2,7 +2,7 @@ import { test, expect, vi } from "vitest";
 import { Controller } from "../src/controller";
 import { defaults } from "../src/maple";
 import { sample } from "../src/gpu/steering";
-import { Vector3 } from "../src/model";
+import { living, Vector3 } from "../src/model";
 
 vi.mock("../src/gpu/steering", () => ({ sample: vi.fn() }));
 
@@ -28,7 +28,7 @@ function pending(step = false) {
     controller.send({ type: "Step" });
   } else {
     controller.frame(0);
-    controller.frame(110);
+    controller.frame(440);
   }
 
   return {
@@ -46,7 +46,7 @@ test("resume keeps a stepped shoot fully extended until the next commit", async 
 
   expect(controller.state.status).toBe("Paused");
   expect(controller.state.tree.segments[1].birthTick).toBe(1);
-  controller.send({ type: "Speed", value: 0.1 });
+  controller.send({ type: "Speed", value: 0.5 });
   controller.send({ type: "Resume" });
   controller.frame(0);
 
@@ -58,7 +58,7 @@ test("resume keeps a stepped shoot fully extended until the next commit", async 
 
 test("a pending readback cannot rewind the displayed revision", async () => {
   const { controller, finish } = pending();
-  controller.frame(120);
+  controller.frame(480);
   const waiting = controller.state.fraction;
   await finish();
 
@@ -102,4 +102,68 @@ test("cancel stops at boundary", async () => {
 
   expect(controller.state.tree.tick).toBe(1);
   expect(controller.state.status).toBe("Paused");
+});
+
+test.each([
+  [0.5, 60000],
+  [1, 30000],
+  [2, 15000],
+  [4, 7500],
+])("a year at %s× takes %s ms", async (speed, duration) => {
+  const controller = new Controller({} as any, defaults);
+  controller.send({ type: "Speed", value: speed });
+  controller.frame(0);
+  for (let tick = 1; tick <= 75; tick++) {
+    vi.mocked(sample).mockImplementationOnce(
+      async (_, tree) =>
+        ({
+          runId: tree.runId,
+          tick: tree.tick,
+          revision: tree.revision,
+          buds: tree.buds.filter(living).map((bud) => ({
+            id: bud.id,
+            axis: Vector3.Up(),
+            exposure: 1,
+            demand: 1,
+          })),
+          income: tree.segments.map(() => 0),
+          display: null,
+        }) as any,
+    );
+    await new Promise<void>((resolve) => {
+      const unsubscribe = controller.subscribe(() => {
+        unsubscribe();
+        resolve();
+      });
+      controller.frame((duration * tick) / 75);
+    });
+    expect(controller.state.error).toBe("");
+    expect(controller.state.tree.tick).toBe(tick);
+    expect(controller.state.season).toBeCloseTo((tick % 75) / 75);
+  }
+});
+
+test("preview keeps elapsed fractions and biological time intact", () => {
+  const controller = new Controller({} as any, defaults);
+  controller.frame(0);
+  controller.frame(200);
+  controller.send({ type: "Speed", value: 2 });
+  controller.frame(250);
+  expect(controller.state.season).toBeCloseTo(0.01);
+  controller.send({ type: "Pause" });
+  const history = controller.history.length;
+  const { tree } = controller.state;
+  controller.previewSeason(0.9);
+  controller.frame(9000);
+  expect(controller.state.season).toBe(0.9);
+  expect(controller.history).toHaveLength(history);
+  expect(controller.state.tree).toBe(tree);
+  expect(controller.state.tree.tick).toBe(0);
+  controller.send({ type: "Resume" });
+  controller.frame(10000);
+  expect(controller.state.season).toBeCloseTo(0.01);
+  controller.previewSeason(0.6);
+  expect(controller.state.season).toBeCloseTo(0.01);
+  controller.send({ type: "Speed", value: 100 });
+  expect(controller.state.settings.speed).toBe(2);
 });

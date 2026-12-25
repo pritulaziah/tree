@@ -8,9 +8,17 @@ import {
   type Segment,
 } from "./model";
 import { rad, type Settings } from "./maple";
-import type { Sun } from "./sun";
 import type { Summary } from "./gpu/steering";
-import { TICKS_PER_SECOND } from "./time";
+
+import {
+  FULL_LEAF_AREA,
+  leafOpening,
+  seasonalRates,
+  type SeasonalRates,
+} from "./phenology";
+
+// Count active growth ticks only. Winter neither increases nor resets stress.
+const SHADE_DORMANCY_TICKS = 15;
 
 function segmentBase(segments: Segment[], segment: Segment) {
   return segments[segment.parentId - 1]?.tip ?? Vector3.Zero();
@@ -204,6 +212,7 @@ function attachBudsAndLeaves(
       id: tree.leaves.length + 1,
       segmentId,
       side,
+      capacity: 0,
       area: 0,
       normal: Vector3.Up()
         .add(right.scale(0.32 * side))
@@ -216,29 +225,29 @@ function attachBudsAndLeaves(
 function growthBudget(
   tree: Tree,
   summary: Summary,
-  sun: Sun,
   settings: Settings,
+  rates: SeasonalRates,
 ) {
   const segmentCount = tree.segments.length;
-  const income = summary.income.reduce((x, y) => x + y, 0) * 1.65;
+
+  // GPU income already includes season, canopy attenuation and open area.
+  // Convert the average light sample to growth credits exactly once.
+  const income =
+    rates.light > 0 ? summary.income.reduce((x, y) => x + y, 0) * 1.65 : 0;
+  const maintenance = segmentCount * 0.0001 * rates.maintenance;
 
   // Photosynthesis replenishes the reserve before maintenance is deducted.
   const reserve = Math.max(
     0,
-    Math.min(
-      4 + segmentCount * 0.03,
-      tree.reserve + income - segmentCount * 0.0001,
-    ),
+    Math.min(4 + segmentCount * 0.03, tree.reserve + income - maintenance),
   );
 
-  // Mature trees spend more slowly. At night only stored resources are available.
+  // A tick covers several days. Spread spending over the entire growing
+  // season and gradually reduce the rate as the tree matures.
   const capacity =
-    (Math.min(1.15, 0.047 + segmentCount * 0.012) * settings.rate) /
+    (Math.min(1.55, 0.064 + segmentCount * 0.016) * settings.rate) /
     (1 + Math.max(0, tree.tick - 2650) / 420);
-  const budget = Math.min(
-    reserve,
-    capacity * (sun.daylight > 0 ? 1 : settings.night),
-  );
+  const budget = Math.min(reserve, capacity);
 
   return { reserve, budget };
 }
@@ -277,9 +286,9 @@ function branchVigor(
 function measureDemand(
   tree: Tree,
   summary: Summary,
-  sun: Sun,
   settings: Settings,
   reserve: number,
+  availableLight: number,
 ) {
   const segmentCount = tree.segments.length;
   const demand = new Float64Array(segmentCount);
@@ -305,15 +314,18 @@ function measureDemand(
       throw Error("Invalid bud sample");
     }
 
-    // Only count sustained shade during daylight. A normal night is harmless.
-    if (sun.daylight > 0) {
+    // Low seasonal light alone is not canopy shade. Compare the bud with
+    // the light a neighbor in the open would receive this tick.
+    if (availableLight > 0) {
       bud.stress =
-        sample.exposure < 0.15 ? bud.stress + 1 : Math.max(0, bud.stress - 2);
+        sample.exposure < 0.15 * availableLight
+          ? bud.stress + 1
+          : Math.max(0, bud.stress - 2);
     }
-    if (bud.stress >= settings.cycle * TICKS_PER_SECOND) {
+    if (bud.stress >= SHADE_DORMANCY_TICKS) {
       bud.state = "Dormant";
     }
-    if (bud.stress >= settings.cycle * TICKS_PER_SECOND * 3 && !reserve) {
+    if (bud.stress >= SHADE_DORMANCY_TICKS * 3 && !reserve) {
       bud.state = "Dead";
     }
 
@@ -355,19 +367,26 @@ function measureDemand(
 function distributeGrowth(
   tree: Tree,
   summary: Summary,
-  sun: Sun,
   settings: Settings,
+  rates: SeasonalRates,
 ) {
-  const { reserve, budget } = growthBudget(tree, summary, sun, settings);
+  const { reserve, budget } = growthBudget(tree, summary, settings, rates);
+  tree.reserve = reserve;
+
+  // A fully funded bud still waits through winter. Do not accumulate
+  // shade stress or spend stored credit while the canopy is dormant.
+  if (rates.shoots === 0) {
+    return;
+  }
+
   const { weights, totalDemand } = measureDemand(
     tree,
     summary,
-    sun,
     settings,
     reserve,
+    Math.min(1, rates.light * settings.intensity),
   );
 
-  tree.reserve = reserve;
   const pending: { bud: Bud; axis: Vector3 }[] = [];
   summary.buds.forEach((sample, i) => {
     const bud = tree.buds[sample.id - 1];
@@ -375,20 +394,21 @@ function distributeGrowth(
       return;
     }
 
-    // A bud can spend at most one credit. Leave the surplus in the reserve.
+    const rate = bud.lateral ? rates.branching : rates.shoots;
+    if (rate === 0) {
+      return;
+    }
+
+    // Apply rates after weighting so slower autumn growth saves energy
+    // instead of reallocating the same budget to fewer active shoots.
     const grant = Math.min(
       1 - bud.credit,
-      (budget * weights[i]) / (totalDemand || 1),
+      (budget * weights[i] * rate) / (totalDemand || 1),
     );
     bud.credit += grant;
     tree.reserve -= grant;
 
-    if (
-      bud.credit >= 1 &&
-      settings.rate &&
-      (sun.direct > 0 || settings.night > 0) &&
-      bud.stress < settings.cycle * TICKS_PER_SECOND
-    ) {
+    if (bud.credit >= 1 && settings.rate && bud.stress < SHADE_DORMANCY_TICKS) {
       bud.state = "Active";
       pending.push({ bud, axis: sample.axis });
     }
@@ -405,7 +425,7 @@ function distributeGrowth(
   }
 }
 
-function updateWoodAndLeaves(tree: Tree) {
+function updateWoodAndLeafCapacity(tree: Tree, thickening: number) {
   const childRadiusSquared = new Float64Array(tree.segments.length);
   const livingSegments = new Set(
     tree.buds.filter(living).map((bud) => bud.segmentId),
@@ -419,7 +439,7 @@ function updateWoodAndLeaves(tree: Tree) {
       (segment.order === 0 ? 1.006 : 1);
     segment.radius = Math.max(
       segment.radius,
-      segment.radius + 0.06 * (target - segment.radius),
+      segment.radius + 0.06 * thickening * (target - segment.radius),
     );
 
     if (segment.parentId) {
@@ -430,22 +450,18 @@ function updateWoodAndLeaves(tree: Tree) {
     }
   }
 
-  // Leaves unfold on living twigs and recede as the supporting wood thickens.
+  // The site survives leaf fall. It loses capacity when the supporting
+  // twig dies or grows into a thick limb inside the crown.
   for (const leaf of tree.leaves) {
     const parent = tree.segments[leaf.segmentId - 1];
     const live = livingSegments.has(parent.id) && parent.radius < 0.018;
-    leaf.area = live
-      ? Math.min(0.012, leaf.area + 0.0006)
-      : Math.max(0, leaf.area - 0.0002);
+    leaf.capacity = live
+      ? Math.min(FULL_LEAF_AREA, leaf.capacity + 0.0006)
+      : Math.max(0, leaf.capacity - 0.0002);
   }
 }
 
-export function grow(
-  tree: Tree,
-  summary: Summary,
-  sun: Sun,
-  settings: Settings,
-): Tree {
+export function grow(tree: Tree, summary: Summary, settings: Settings): Tree {
   if (
     summary.runId !== tree.runId ||
     summary.revision !== tree.revision ||
@@ -465,8 +481,17 @@ export function grow(
     leaves: tree.leaves.map((v) => ({ ...v })),
   };
 
-  distributeGrowth(next, summary, sun, settings);
-  updateWoodAndLeaves(next);
+  const rates = seasonalRates(next.tick);
+  distributeGrowth(next, summary, settings, rates);
+  if (rates.thickening > 0) {
+    updateWoodAndLeafCapacity(next, rates.thickening);
+  }
+
+  // Leaf fall continues after the wood has stopped growing.
+  for (const leaf of next.leaves) {
+    leaf.area = leaf.capacity * leafOpening(next, leaf, rates.phase).fraction;
+  }
+
   validate(next);
 
   return next;

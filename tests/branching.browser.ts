@@ -5,7 +5,6 @@ import { openScene } from "../src/scene";
 import { Fields } from "../src/gpu/fields";
 import { sample } from "../src/gpu/steering";
 import { grow } from "../src/growth";
-import { dawn } from "../src/sun";
 import { defaults } from "../src/maple";
 
 test("renewed light activates new lateral", async () => {
@@ -18,11 +17,11 @@ test("renewed light activates new lateral", async () => {
   tree.buds[0].credit = 1;
 
   // The first extension creates a dormant pair. Give one bud nearly enough
-  // credit to open so the test isolates the effect of renewed sunlight.
+  // credit to open so the test isolates the effect of renewed light.
   for (let tick = 0; tick < 80; tick++) {
-    const sun = tick === 1 ? { ...dawn, direct: 0, daylight: 0 } : dawn;
-    const summary = await sample(fields, tree, sun, defaults);
-    tree = grow(tree, summary, sun, defaults);
+    const settings = tick === 1 ? { ...defaults, intensity: 0 } : defaults;
+    const summary = await sample(fields, tree, settings);
+    tree = grow(tree, summary, settings);
 
     if (tick === 1) {
       expect(tree.buds[2].state).toBe("Dormant");

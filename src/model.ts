@@ -20,7 +20,7 @@ export interface Bud {
   /** One unit pays for one new segment. */
   credit: number;
   state: "Active" | "Dormant" | "Spent" | "Dead";
-  /** Accumulated ticks of daylight spent in the shade. */
+  /** Growing-season ticks spent under sustained shade. */
   stress: number;
   lateral: boolean;
 }
@@ -29,6 +29,9 @@ export interface Leaf {
   id: number;
   segmentId: number;
   normal: Vector3;
+  /** Area supported at full leaf, retained at the node over winter. */
+  capacity: number;
+  /** Open area used for both shading and energy capture. */
   area: number;
   side: number;
 }
@@ -143,7 +146,8 @@ export function validate(tree: Tree) {
   for (const leaf of tree.leaves) {
     if (
       !tree.segments[leaf.segmentId - 1] ||
-      !Number.isFinite(leaf.area) ||
+      !Number.isFinite(leaf.area + leaf.capacity) ||
+      leaf.area > leaf.capacity ||
       leaf.area < 0
     ) {
       throw Error("Invalid leaf");

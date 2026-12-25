@@ -10,7 +10,6 @@ import skyFragment from "./sky.fragment.wgsl?raw";
 
 export function createMaterials(scene: Scene) {
   // Share vertex transforms between the visible geometry and its ground projection.
-
   function create(name: string, define: string, sky = false) {
     const material = new ShaderMaterial(
       name,
@@ -34,6 +33,7 @@ export function createMaterials(scene: Scene) {
           "viewProjection",
           "cameraPosition",
           "solar",
+          "season",
           "style",
           "shadow",
           "scale",

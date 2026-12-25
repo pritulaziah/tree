@@ -3,10 +3,11 @@ import { ComputeShader } from "@babylonjs/core/Compute/computeShader";
 import { StorageBuffer } from "@babylonjs/core/Buffers/storageBuffer";
 import { living, type Tree, type Bud } from "../model";
 import type { Settings } from "../maple";
-import type { Sun } from "../sun";
+import { seasonalLight } from "../phenology";
+import { yearPhase } from "../time";
 import common from "./common.wgsl?raw";
 import bins from "./bins.wgsl?raw";
-import density from "./density.wgsl?raw";
+import transmission from "./transmission.wgsl?raw";
 import exposure from "./exposure.wgsl?raw";
 
 const GRID_WIDTH = 48;
@@ -136,7 +137,7 @@ export class Fields {
     this.timedTicks++;
   }
 
-  async dispatch(tree: Tree, sun: Sun, settings: Settings) {
+  async dispatch(tree: Tree, settings: Settings) {
     if (this.engine.enableGPUTimingMeasurements) {
       await this.waitForTimestampSlots();
     }
@@ -145,7 +146,10 @@ export class Fields {
     // living buds, including dormant buds that could receive light again.
     this.buds = tree.buds.filter(living);
     const budCount = this.buds.length;
-    const leafCount = tree.leaves.length;
+    // Empty attachment sites keep their IDs on the CPU. A bare crown
+    // contributes neither shade nor photosynthetic income to the grid.
+    const leaves = tree.leaves.filter((leaf) => leaf.area > 0);
+    const leafCount = leaves.length;
     const total = budCount + leafCount;
     const positions = new Float32Array(Math.max(4, 4 * total));
     const axes = new Float32Array(positions.length);
@@ -153,7 +157,7 @@ export class Fields {
     // Keep the origin centered horizontally and leave two spare cells per side.
     let extent = 5;
     for (let i = 0; i < total; i++) {
-      const organ = i < budCount ? this.buds[i] : tree.leaves[i - budCount];
+      const organ = i < budCount ? this.buds[i] : leaves[i - budCount];
       const tip = tree.segments[organ.segmentId - 1].tip;
       extent = Math.max(extent, Math.abs(tip.x), Math.abs(tip.z), tip.y / 2);
 
@@ -181,43 +185,54 @@ export class Fields {
     this.occupancy = cells.size;
 
     // Match GrowthParams in common.wgsl, one 16-byte row at a time.
-    this.buffer("params", 16).update(
-      new Float32Array([
-        sun.direction.x,
-        sun.direction.y,
-        sun.direction.z,
-        sun.direct,
+    const availableLight =
+      seasonalLight(yearPhase(tree.tick + 1)) * settings.intensity;
+    const selfShading =
+      settings.shade &&
+      settings.absorption > 0 &&
+      leafCount > 0 &&
+      availableLight > 0;
 
+    this.buffer("params", 12).update(
+      new Float32Array([
         budCount,
         leafCount,
         tree.points.length,
         tree.segments.length,
 
         extent / CELLS_PER_HALF_SPAN,
-        +settings.shade,
+        +selfShading,
         settings.light,
         settings.up,
 
         settings.radius,
         settings.kill,
-        settings.night,
-        sun.daylight,
+        availableLight,
+        settings.absorption,
       ]),
     );
 
     this.buffer("positions", positions.length).update(positions);
     this.buffer("axes", axes.length).update(axes);
-    this.buffer("bins", GRID_SLOTS).clear();
-    this.buffer("density", GRID_SLOTS);
+    this.buffer("transmission", GRID_SLOTS);
     this.buffer("exposure", positions.length);
 
-    // Separate dispatches ensure all bins are complete before tracing rays.
-    await this.pass("bin", bins, ["positions", "bins"], leafCount);
-    await this.pass("density", density, ["bins", "density"], GRID_SLOTS);
+    // One column scan serves all leaves and buds, including their neighbors.
+    if (selfShading) {
+      this.buffer("bins", GRID_SLOTS).clear();
+      await this.pass("bin", bins, ["positions", "bins"], leafCount);
+      await this.pass(
+        "transmission",
+        transmission,
+        ["bins", "transmission"],
+        GRID_WIDTH ** 2,
+      );
+    }
+
     await this.pass(
       "exposure",
       exposure,
-      ["positions", "axes", "density", "exposure"],
+      ["positions", "transmission", "exposure"],
       total,
     );
   }

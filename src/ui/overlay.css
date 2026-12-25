@@ -143,18 +143,144 @@
 .maple-ui .playback {
   bottom: var(--inset);
   inset-inline: 0;
-  /* Center within an even pixel width to avoid half-pixel SVG offsets. */
-  inset-inline-end: mod(100%, 2px);
   margin-inline: auto;
-  width: max-content;
-  padding: 9px;
-  gap: 12px;
+  width: 680px;
+  padding: 10px 14px;
+  gap: 20px;
   max-width: calc(100% - 2 * var(--inset));
   box-sizing: border-box;
 }
 
-.maple-ui .playback .fui-Select {
-  width: 84px;
+.maple-ui #play {
+  min-width: 84px;
+}
+
+.maple-ui .timeline {
+  --accent: #bae591;
+  flex: 1;
+  min-width: 0;
+}
+
+.maple-ui .timeline[data-season="Summer"] {
+  --accent: #73d8aa;
+}
+
+.maple-ui .timeline[data-season="Autumn"] {
+  --accent: #ffb171;
+}
+
+.maple-ui .timeline[data-season="Winter"] {
+  --accent: #b5dcfc;
+}
+
+.maple-ui .season-track {
+  position: relative;
+  height: 22px;
+  margin: 0 6px;
+}
+
+.maple-ui .season-track::before,
+.maple-ui .season-fill {
+  position: absolute;
+  content: "";
+  top: 9px;
+  height: 4px;
+  border-radius: 4px;
+  width: 100%;
+  background: #e1f4ef33;
+}
+
+.maple-ui .season-fill {
+  background: var(--accent);
+  transition: background 350ms;
+}
+
+.maple-ui .season-fill::after {
+  position: absolute;
+  content: "";
+  top: -4px;
+  right: -6px;
+  height: 12px;
+  width: 12px;
+  border-radius: 50%;
+  background: inherit;
+  box-shadow: 0 0 0 3px #152622;
+}
+
+/* The native range supplies keyboard and touch handling for the custom rail. */
+.maple-ui .season-track input {
+  position: absolute;
+  inset: 0 -6px;
+  margin: 0;
+  width: calc(100% + 12px);
+  height: 100%;
+  opacity: 0;
+}
+
+.maple-ui .season-track input:enabled {
+  cursor: ew-resize;
+}
+
+.maple-ui .season-track:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.maple-ui .season-names,
+.maple-ui .speeds {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.maple-ui .season-names button,
+.maple-ui .speeds button {
+  font: inherit;
+  color: var(--colorNeutralForeground2);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.maple-ui .season-names button {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.maple-ui .season-names button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.maple-ui .season-names button[aria-current],
+.maple-ui .season-names button:enabled:hover {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.maple-ui .speeds {
+  padding: 3px;
+  gap: 2px;
+  background: #0003;
+  border: 1px solid #ffffff1f;
+  border-radius: 10px;
+}
+
+.maple-ui .speeds button {
+  font-size: 13px;
+  min-width: 42px;
+  height: 30px;
+  border-radius: 7px;
+}
+
+.maple-ui .speeds button:hover {
+  background: #ffffff16;
+}
+
+.maple-ui .speeds button[aria-pressed="true"] {
+  background: #355444;
+  color: #d8f9cf;
+  font-weight: 600;
 }
 
 .maple-ui .layer-switches {
@@ -176,7 +302,28 @@
   border-radius: 8px;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
+  .maple-ui .playback {
+    width: 380px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px;
+    padding: 9px;
+  }
+
+  .maple-ui .timeline {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .maple-ui .speeds button {
+    min-width: 0;
+  }
+
+  .maple-ui .parameters {
+    max-height: calc(100% - 3 * var(--inset) - 170px);
+  }
+
   .maple-ui.fui-FluentProvider {
     --inset: 12px;
   }

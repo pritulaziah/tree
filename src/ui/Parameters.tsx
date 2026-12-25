@@ -303,66 +303,26 @@ function Parameters({ controller, camera, settings }: ParameterPanelProps) {
           "Scale the number of attraction points in open space.",
         )}
       </Group>
-      <Group title="Sun">
-        <label className="field">
-          Mode
-          <Select
-            id="sun-mode"
-            size="small"
-            aria-label="Sun mode"
-            value={settings.mode}
-            onChange={(_, data) =>
-              edit({ mode: data.value as Settings["mode"] })
-            }
-          >
-            <option>Dynamic</option>
-            <option>Static</option>
-          </Select>
-        </label>
-        {settings.mode === "Static" ? (
-          <>
-            {range(
-              "azimuth",
-              "Azimuth (°)",
-              0,
-              360,
-              "Rotate the sun clockwise from north.",
-              1,
-            )}
-            {range(
-              "elevation",
-              "Elevation (°)",
-              -90,
-              90,
-              "Negative angles place the sun below the horizon.",
-              1,
-            )}
-          </>
-        ) : (
-          range(
-            "cycle",
-            "Cycle (s)",
-            10,
-            300,
-            "Set the length of a full day and night in simulation seconds.",
-            1,
-          )
-        )}
+      <Group title="Light">
+        <small>
+          The tree grows under diffuse seasonal light. Scene lighting stays
+          independent.
+        </small>
         {range(
           "intensity",
-          "Intensity",
+          "Light intensity",
           0,
           2,
-          "Scale direct sunlight during the day.",
-        )}
-        {range(
-          "night",
-          "Night growth",
-          0,
-          1,
-          "Set the fraction of growth supported by reserves at night.",
+          "Scale the seasonal light available to the tree. Zero stops photosynthesis.",
         )}
         {toggle("shade", "Self-shading")}
+        {range(
+          "absorption",
+          "Light absorption",
+          0,
+          2,
+          "With self-shading enabled, higher values let less light through the canopy.",
+        )}
       </Group>
       <Group title="Appearance">
         {range(

@@ -1,7 +1,6 @@
-// Shared by every growth pass. Fields.dispatch uploads four 16-byte rows.
+// Shared by every growth pass. Fields.dispatch uploads three 16-byte rows.
 // Keep this layout in sync with the Float32Array on the CPU.
 struct GrowthParams {
-    sun: vec4f,       // Direction toward the sun (xyz), direct light (w).
     counts: vec4f,    // Living buds, leaves, attractors, segments.
     cellSize: f32,
     selfShading: f32,
@@ -9,8 +8,8 @@ struct GrowthParams {
     upwardBias: f32,
     attractionRadius: f32,
     killDistance: f32,
-    nightGrowth: f32,
-    daylight: f32,
+    availableLight: f32,
+    absorption: f32,
 }
 
 @group(0) @binding(0) var<storage, read> params: GrowthParams;

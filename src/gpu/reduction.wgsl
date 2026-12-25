@@ -36,13 +36,16 @@ fn main(@builtin(global_invocation_id) thread: vec3u) {
     }
 
     var income = 0.0;
+    var light = -1.0;
     let end = budCount + u32(params.counts.y);
     for (var leaf = budCount; leaf < end; leaf++) {
         if (u32(axes[leaf].w) == segment) {
             income += exposure[leaf].w;
+            // Paired leaves share a cell, regardless of their size.
+            light = exposure[leaf].x;
         }
     }
 
     // The direction pass fills the two vec4s reserved for each bud.
-    summary[2u * budCount + segment] = vec4f(income, 0, 0, 0);
+    summary[2u * budCount + segment] = vec4f(income, light, 0, 0);
 }

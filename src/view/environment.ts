@@ -5,7 +5,7 @@ import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { Vector4 } from "@babylonjs/core/Maths/math.vector";
 import { createMaterials } from "./materials";
 import type { Snapshot } from "../controller";
-import { advanceSun } from "../sun";
+import { seasonalDirection } from "./seasons";
 
 export function createEnvironment(
   scene: Scene,
@@ -21,32 +21,11 @@ export function createEnvironment(
   const meadow = CreateGround("Ground", { width: 120, height: 120 }, scene);
   meadow.material = materials.ground;
 
-  let brightness = 1;
-
   return (state: Snapshot) => {
     const settings = state.settings;
 
-    // Preview manual edits while paused without advancing biological time.
-    const sun =
-      state.status === "Paused" && settings.mode === "Static"
-        ? advanceSun(state.sun, settings)
-        : state.sun;
-
-    // Smooth only the displayed brightness during rapid day/night cycles.
-    const day = Math.min(1, sun.direct);
-    const smoothBrightness =
-      state.status === "Advancing" ||
-      (settings.speed > 5 && state.status !== "Paused");
-    brightness += (day - brightness) * (smoothBrightness ? 0.035 : 1);
-    scene.metadata.daylight = brightness;
-
-    const direction = sun.direction;
-    const solar = new Vector4(
-      direction.x,
-      direction.y,
-      direction.z,
-      brightness,
-    );
+    // The sky and projected shadows follow the displayed season only.
+    const direction = seasonalDirection(state.season);
     const style = new Vector4(
       settings.bark,
       settings.translucency,
@@ -70,7 +49,8 @@ export function createEnvironment(
     for (const material of Object.values(materials) as ReturnType<
       typeof createMaterials
     >["wood"][]) {
-      material.setVector4("solar", solar);
+      material.setVector3("solar", direction);
+      material.setFloat("season", state.season);
       material.setVector4("style", style);
       material.setFloat("scale", height);
       material.setVector3("cameraPosition", scene.activeCamera!.position);

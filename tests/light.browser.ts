@@ -4,7 +4,9 @@ import { openScene } from "../src/scene";
 import { Fields } from "../src/gpu/fields";
 import { initialTree, Vector3 } from "../src/model";
 import { defaults } from "../src/maple";
-import { advanceSun, dawn } from "../src/sun";
+import { seasonalLight } from "../src/phenology";
+import { yearPhase } from "../src/time";
+import { sample } from "../src/gpu/steering";
 
 let fields: Fields;
 
@@ -18,34 +20,75 @@ beforeAll(async () => {
 
 afterAll(() => fields?.engine.dispose());
 
-async function exposure(canopyHeight: number, shade = true) {
+function canopy(...heights: number[]) {
   const tree = initialTree(1, 1);
-  // Place one leaf directly above the root bud under an overhead sun.
-  tree.segments.push({
-    ...tree.segments[0],
-    id: 2,
-    parentId: 1,
-    tip: new Vector3(0, canopyHeight, 0),
-  });
-  tree.leaves = [
-    { id: 1, segmentId: 2, normal: Vector3.Up(), side: 1, area: 0.1 },
-  ];
-  await fields.dispatch(
-    tree,
-    advanceSun(dawn, { ...defaults, mode: "Static", elevation: 90 }),
-    { ...defaults, shade },
-  );
-  return (await fields.read("exposure", 4))[3];
+  for (const height of heights) {
+    const segmentId = tree.segments.length + 1;
+    tree.segments.push({
+      ...tree.segments[0],
+      id: segmentId,
+      parentId: 1,
+      tip: new Vector3(0, height, 0),
+    });
+    tree.leaves.push({
+      id: tree.leaves.length + 1,
+      segmentId,
+      normal: Vector3.Up(),
+      side: 1,
+      area: 0.025,
+      capacity: 0.025,
+    });
+  }
+  return tree;
 }
 
-test("dimmer under canopy", async () =>
-  expect(await exposure(0.8)).toBeLessThan(await exposure(0.8, false)));
+test("a vertical column attenuates light once per overlying layer", async () => {
+  const tree = canopy(0.11, 0.8, 1.3);
+  const summary = await sample(fields, tree, defaults);
+  const clear = seasonalLight(yearPhase(1));
+  const faceArea = (5 / 22) ** 2;
+  const transmission = Math.exp((-defaults.absorption * 0.025) / faceArea);
 
-test("skips emitting cell", async () =>
-  expect(await exposure(0.11)).toBeCloseTo(1));
+  // The bottom leaf shares a cell with the bud. Neither shades itself.
+  expect(summary.buds[0].exposure).toBeCloseTo(clear * transmission ** 2, 5);
+  expect(summary.income[1]).toBeCloseTo(0.025 * clear * transmission ** 2, 6);
+  expect(summary.income[2]).toBeCloseTo(0.025 * clear * transmission, 6);
+  expect(summary.income[3]).toBeCloseTo(0.025 * clear, 6);
+  expect(summary.display!.values[8 + 4 + 1]).toBeCloseTo(
+    summary.buds[0].exposure,
+    5,
+  );
+});
+
+test("self-shading and absorption control canopy transmission", async () => {
+  const tree = canopy(0.8);
+  const at = async (absorption: number, shade = true) =>
+    (await sample(fields, tree, { ...defaults, absorption, shade })).buds[0]
+      .exposure;
+  const open = await at(0);
+  expect(await at(2, false)).toBeCloseTo(open, 6);
+  expect(await at(2)).toBeLessThan(await at(0.5));
+  expect(await at(0.5)).toBeLessThan(open);
+});
+
+test("zero intensity and winter both supply zero light even with open leaf fixtures", async () => {
+  const tree = canopy(0.8);
+  for (const [tick, intensity] of [
+    [12, 0],
+    [56, 2],
+  ]) {
+    const summary = await sample(
+      fields,
+      { ...tree, tick },
+      { ...defaults, intensity },
+    );
+    expect(summary.income).toEqual([0, 0]);
+    expect(summary.buds[0].exposure).toBe(0);
+  }
+});
 
 test("handles empty and padded ranges", async () => {
-  await fields.dispatch(initialTree(1, 1), dawn, defaults);
+  await fields.dispatch(initialTree(1, 1), defaults);
 
   expect((await fields.read("exposure", 4))[3]).toBeGreaterThan(0);
 });
@@ -62,10 +105,10 @@ test("profiling yields before telemetry slots fill", async () => {
   const tree = initialTree(1, 1);
   fields.engine.beginFrame();
   for (let i = 0; i < 64; i++) {
-    await measured.dispatch(tree, dawn, defaults);
+    await measured.dispatch(tree, defaults);
   }
   let continued = false;
-  const next = measured.dispatch(tree, dawn, defaults).then(() => {
+  const next = measured.dispatch(tree, defaults).then(() => {
     continued = true;
   });
   await new Promise((resolve) => setTimeout(resolve, 25));

@@ -7,6 +7,7 @@ import { createTreeView } from "../src/view/tree";
 import { createEnvironment } from "../src/view/environment";
 import { defaults } from "../src/maple";
 import { Fields } from "../src/gpu/fields";
+import { PLAYBACK_SPEEDS, PLAYBACK_TICK_MS } from "../src/time";
 import { recordFrame } from "../src/metrics";
 
 const canvas = document.createElement("canvas");
@@ -80,6 +81,8 @@ function summarize(frameTimes: number[]) {
 test("recordsFiveCycles", async () => {
   for (let trial = 1; trial <= 3; trial++) {
     controller.send({ type: "Reset" });
+    // At 4× the 40-year reference run still takes five minutes.
+    controller.send({ type: "Speed", value: 4 });
     const frameTimes: number[] = [];
     const checkpoints = [0, 150, 450, 900, 1800, 2400, 3000];
 
@@ -132,6 +135,7 @@ test("recordsFiveCycles", async () => {
 
   // Hold the mature tree still to isolate the overhead of the exposure overlay.
   controller.send({ type: "Pause" });
+  controller.previewSeason(0.375);
   controller.send({ type: "Edit", values: { exposure: true } });
   const frameTimes: number[] = [];
   do {
@@ -142,7 +146,7 @@ test("recordsFiveCycles", async () => {
   controller.send({ type: "Edit", values: { exposure: false } });
 
   // Measure achieved speed from completed ticks, independent of the requested speed.
-  for (const speed of [0.1, 1, 5, 10, 50, 100]) {
+  for (const speed of PLAYBACK_SPEEDS) {
     controller.send({ type: "Reset" });
     controller.send({ type: "Speed", value: speed });
     const start = await nextFrame();
@@ -153,7 +157,8 @@ test("recordsFiveCycles", async () => {
     console.log(
       "speed",
       speed,
-      (controller.state.tree.tick * 100) / (performance.now() - start),
+      (controller.state.tree.tick * PLAYBACK_TICK_MS) /
+        (performance.now() - start),
     );
   }
 });
@@ -172,7 +177,10 @@ describe("validation", () => {
 
       expect(controller.state.error).toBe("");
       expect(controller.state.tree.tick).toBe(target);
+      // Whole years begin before bud break. Inspect foliage at its summer peak.
+      controller.previewSeason(0.375);
       draw();
+      expect(camera.getScene().getMeshByName("Leaves")?.isEnabled()).toBe(true);
       for (let i = 0; i < 4; i++) {
         camera.alpha = -2.87 + (i * Math.PI) / 2;
         draw();

@@ -1,7 +1,6 @@
 import { test, expect } from "vitest";
 import { initialTree, living, Vector3, type Tree } from "../src/model";
 import { grow } from "../src/growth";
-import { dawn } from "../src/sun";
 import { defaults } from "../src/maple";
 
 // Uniform samples isolate CPU allocation from the GPU light and steering passes.
@@ -20,7 +19,6 @@ function advance(tree: Tree, dominance = 0.6, exposure = 1) {
       })),
       income: tree.segments.map(() => 0.01),
     },
-    dawn,
     { ...defaults, dominance },
   );
 }
@@ -33,6 +31,8 @@ const root = () => {
 
 test("conserves energy at forks", () => {
   const tree = root();
+  // Leave room below the storage cap so no income is lost to overflow.
+  tree.reserve = 2;
   const nextTree = advance(tree);
   const granted = nextTree.buds
     .filter(living)
@@ -64,7 +64,7 @@ test("alternates opposite pairs", () => {
 
 test("shade can reverse before death", () => {
   const tree = root();
-  tree.buds[1].stress = 600;
+  tree.buds[1].stress = 15;
   const nextTree = advance(tree, 0.6, 0);
 
   expect(nextTree.buds[1].state).toBe("Dormant");
@@ -81,4 +81,42 @@ test("wood never shrinks or moves", () => {
   expect(nextTree.segments[0].radius).toBeGreaterThanOrEqual(
     tree.segments[0].radius,
   );
+});
+
+test("winter preserves funded buds and wood until spring", () => {
+  let tree = root();
+  tree.tick = 56;
+  tree.reserve = 2;
+  tree.buds[1].credit = 1;
+  tree.buds[2].credit = 1;
+  tree.buds[1].stress = 5;
+  const { segments, buds } = tree;
+
+  // Deliberately supply income and light to rule out accidental winter growth.
+  while (tree.tick < 74) {
+    const before = tree.reserve;
+    tree = advance(tree);
+    expect(tree.segments).toEqual(segments);
+    expect(tree.buds).toEqual(buds);
+    expect(tree.leaves.every((leaf) => leaf.area === 0)).toBe(true);
+    expect(tree.reserve).toBeCloseTo(before - segments.length * 0.00002, 9);
+  }
+
+  while (tree.tick < 88) {
+    tree = advance(tree);
+  }
+  expect(tree.segments.length).toBeGreaterThan(segments.length);
+  expect(tree.leaves.some((leaf) => leaf.area > 0)).toBe(true);
+  expect(tree.buds[1].state).toBe("Spent");
+});
+
+test("autumn keeps lateral credit for spring", () => {
+  const tree = root();
+  tree.tick = 40;
+  tree.buds[2].credit = 1;
+  const next = advance(tree);
+  expect(next.buds[2].state).toBe("Dormant");
+  expect(next.buds[2].credit).toBe(1);
+  expect(next.buds[3].credit).toBe(0);
+  expect(next.buds[1].credit).toBeGreaterThan(0);
 });

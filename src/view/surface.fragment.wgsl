@@ -3,8 +3,9 @@ varying worldNormal: vec3f;
 varying surfaceUV: vec2f;
 varying leafData: vec4f;
 
-// solar: direction and daylight. style: bark relief, translucency, glow, debug.
-uniform solar: vec4f;
+// solar: seasonal direction. style: bark relief, translucency, glow, debug.
+uniform solar: vec3f;
+uniform season: f32;
 uniform style: vec4f;
 uniform shadow: f32;
 uniform scale: f32;
@@ -62,11 +63,14 @@ fn leafColor(uv: vec2f, data: vec4f, incidence: f32, toCamera: vec3f) -> vec3f {
 
     let tint = mix(vec3f(0.105, 0.335, 0.142), vec3f(0.55, 0.745, 0.095),
         variation * 0.68 + maturity * 0.26);
-    let pigment = mix(vec3f(0.74, 0.53, 0.16), tint, smoothstep(0.0, 0.72, maturity));
+    // Later-opening leaves also turn color and fall later in the year.
+    let spring = mix(vec3f(0.63, 0.81, 0.25), tint, maturity * smoothstep(0.10, 0.32, uniforms.season));
+    let autumn = mix(vec3f(0.86, 0.13, 0.045), vec3f(1.0, 0.65, 0.055), variation);
+    let pigment = mix(spring, autumn, smoothstep(0.48, 0.58, uniforms.season - variation * 0.08));
 
     // Light reaches both sides of the blade. Looking into the sun adds transmission.
     let diffuse = 0.52 + abs(incidence) * 0.54;
-    let backlight = pow(max(dot(-toCamera, uniforms.solar.xyz), 0.0), 3.0) * uniforms.style.y;
+    let backlight = pow(max(dot(-toCamera, uniforms.solar), 0.0), 3.0) * uniforms.style.y;
     let lit = pigment * (diffuse + 0.13 * edge + veins * 0.20)
         + vec3f(0.55, 0.58, 0.10) * backlight;
 
@@ -74,7 +78,7 @@ fn leafColor(uv: vec2f, data: vec4f, incidence: f32, toCamera: vec3f) -> vec3f {
 }
 #endif
 
-fn groundColor(position: vec3f, daylight: f32) -> vec3f {
+fn groundColor(position: vec3f) -> vec3f {
     let ground = position.xz;
     let depth = length(position - uniforms.cameraPosition);
 
@@ -83,15 +87,21 @@ fn groundColor(position: vec3f, daylight: f32) -> vec3f {
     let pattern = 0.45 * noise(ground * 2.0) + 0.30 * noise(ground * 12.0)
         + 0.25 * mix(0.5, noise(ground * 67.0), detail);
     let grass = mix(vec3f(0.29, 0.39, 0.28), vec3f(0.56, 0.65, 0.43), pattern);
+    let dryGrass = mix(vec3f(0.35, 0.25, 0.11), vec3f(0.74, 0.56, 0.28), pattern);
+    let meadow = mix(grass, dryGrass, smoothstep(0.46, 0.68, uniforms.season));
     let dirt = mix(vec3f(0.22, 0.142, 0.095), vec3f(0.52, 0.39, 0.24), pattern);
 
     // Widen the patch of soil and contact shadow as the trunk grows.
     let radius = length(ground);
     let patchSize = 0.05 + 0.065 * uniforms.scale;
     let boundary = radius / patchSize + noise(ground * 12.0) - 0.5;
-    var color = mix(dirt, grass, smoothstep(0.2, 1.4, boundary));
+    var color = mix(dirt, meadow, smoothstep(0.2, 1.4, boundary));
+    // The same frost cover at both ends keeps the year boundary continuous.
+    let melt = smoothstep(0.0, 0.15, uniforms.season);
+    let frost = 1.0 - melt + smoothstep(0.70, 0.86, uniforms.season);
+    color = mix(color, vec3f(0.80, 0.86, 0.91) + 0.08 * pattern, frost);
     color *= 1.0 - 0.6 * exp(-radius * radius / (patchSize * patchSize * 0.32));
-    color *= 1.0 - uniforms.shadow * daylight * 0.42;
+    color *= 1.0 - uniforms.shadow * 0.42;
 
     let fog = smoothstep(1.15, 12.0, depth / max(0.7, uniforms.scale * 0.68));
     return mix(color, vec3f(0.84, 0.858, 0.72), fog);
@@ -101,8 +111,7 @@ fn groundColor(position: vec3f, daylight: f32) -> vec3f {
 fn main(input: FragmentInputs) -> FragmentOutputs {
     let position = fragmentInputs.worldPosition;
     let normal = normalize(fragmentInputs.worldNormal);
-    let incidence = dot(normal, uniforms.solar.xyz);
-    let daylight = uniforms.solar.w;
+    let incidence = dot(normal, uniforms.solar);
 
     var color = vec3f(0);
 #ifdef WOOD
@@ -119,11 +128,13 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
     drawGround = true;
 #endif
     if (drawGround) {
-        color = groundColor(position, daylight);
+        color = groundColor(position);
     }
 
     let twilight = 1.0 - smoothstep(0.0, 0.55, uniforms.solar.y);
-    let tone = mix(vec3f(1), vec3f(1.18, 0.83, 0.62), twilight * 0.72);
-    let illumination = mix(vec3f(0.27, 0.36, 0.59), tone, daylight);
-    fragmentOutputs.color = vec4f(color * illumination, 1);
+    let warmth = smoothstep(0.43, 0.60, uniforms.season) * (1.0 - smoothstep(0.64, 0.78, uniforms.season));
+    let cold = 1.0 - smoothstep(0.0, 0.16, uniforms.season) + smoothstep(0.70, 0.84, uniforms.season);
+    let daylightTone = mix(vec3f(1), vec3f(1.12, 0.91, 0.73), warmth);
+    let tone = mix(daylightTone, vec3f(0.84, 0.92, 1.04), cold) * mix(vec3f(1), vec3f(1.18, 0.83, 0.62), twilight * 0.72);
+    fragmentOutputs.color = vec4f(color * tone, 1);
 }

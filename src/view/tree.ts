@@ -2,9 +2,11 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
-import { Vector3, variation } from "../model";
+import { Vector3 } from "../model";
 import type { Snapshot } from "../controller";
 import { createMaterials } from "./materials";
+import { leafAppearance } from "./seasons";
+import { TICKS_PER_YEAR } from "../time";
 
 function buildLeafBlade(mesh: Mesh) {
   // Trace half the maple outline from the petiole to the central lobe.
@@ -95,6 +97,9 @@ export function createTreeView(scene: Scene) {
       tree.tick,
       Math.round(fraction * 6),
       state.settings.exposure,
+      state.status === "Paused"
+        ? state.season
+        : Math.round(state.season * TICKS_PER_YEAR * 6),
     ].join();
     if (signature === lastSignature) {
       return;
@@ -237,14 +242,13 @@ function updateLeaves(
     const base = tips[segment.parentId - 1];
 
     const age = tree.tick - segment.birthTick + fraction;
-    const open = Math.min(
-      1,
-      leaf.area / 0.012 + (leaf.area > 0 ? fraction : 0) * 0.05,
+    const { seed, open, size, visible } = leafAppearance(
+      tree,
+      leaf,
+      state.season,
+      fraction,
     );
-    const seed = variation(tree.seed, leaf.id, segment.birthTick, 33);
-    const size =
-      open * (0.087 + 0.07 * seed) * (1 + Math.min(0.56, tree.tick * 0.0005));
-    if (size < 0.0001) {
+    if (!visible) {
       continue;
     }
     const axis = segment.tip.subtract(base).normalize();
@@ -273,16 +277,11 @@ function updateLeaves(
     matrix.setTranslation(origin);
     matrix.copyToArray(matrices, visibleCount * 16);
 
-    // The two leaves at a node have equal area and opposite petioles.
-    // Income remains available after their terminal bud has extended.
+    // Opposite leaves share one sampling position. The second lane
+    // holds exposure independently of how much area earned income.
     const sample = state.display;
-    const income = sample?.values[sample.slots.size * 8 + 4 * i];
-    const exposure =
-      income === undefined
-        ? state.settings.exposure
-          ? -1
-          : 0.8
-        : Math.min(1, income / Math.max(0.0001, leaf.area * 1.4));
+    const light = sample?.values[sample.slots.size * 8 + 4 * i + 1];
+    const exposure = state.settings.exposure ? (light ?? -1) : 0.8;
     detail.set([seed, Math.min(1, age / 35), exposure, 0], 4 * visibleCount++);
   }
 

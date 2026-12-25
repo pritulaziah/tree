@@ -7,7 +7,7 @@ import { defaults } from "../src/maple";
 import { mountPanel } from "../src/ui/App";
 import { CameraControls } from "../src/view/camera";
 
-test("reopening preserves the four measurements and minimal playback controls", async () => {
+test("season preview, speed and camera controls survive hiding the overlay", async () => {
   const canvas = document.createElement("canvas");
   document.body.append(canvas);
   const scene = await openScene(canvas);
@@ -30,12 +30,38 @@ test("reopening preserves the four measurements and minimal playback controls", 
     expect(hud.textContent).not.toMatch(/Maple|Running|Paused/);
 
     const playback = document.querySelector(".playback")!;
-    expect(playback.querySelectorAll("button")).toHaveLength(1);
-    expect(playback.querySelector("input")).toBeNull();
-    const speed = playback.querySelector("select")!;
-    speed.value = "5";
-    speed.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(controller.state.settings.speed).toBe(5);
+    const speeds = Array.from(
+      playback.querySelectorAll<HTMLButtonElement>(".speeds button"),
+    );
+    expect(speeds.map((button) => button.textContent)).toEqual([
+      "0.5×",
+      "1×",
+      "2×",
+      "4×",
+    ]);
+    expect(speeds[1].getAttribute("aria-pressed")).toBe("true");
+    speeds[2].click();
+    expect(controller.state.settings.speed).toBe(2);
+    const timeline =
+      playback.querySelector<HTMLInputElement>("input[type=range]")!;
+    const labels = Array.from(
+      playback.querySelectorAll<HTMLButtonElement>(".season-names button"),
+    );
+    expect(labels.map((button) => button.textContent)).toEqual([
+      "Spring",
+      "Summer",
+      "Autumn",
+      "Winter",
+    ]);
+    labels[3].click();
+    await expect
+      .poll(() => timeline.getAttribute("aria-valuetext"))
+      .toBe("Winter");
+    enter(timeline, "0.6");
+    await expect
+      .poll(() => timeline.getAttribute("aria-valuetext"))
+      .toBe("Autumn");
+    expect(controller.state.tree.tick).toBe(0);
     parameters().click();
     await expect.poll(() => document.querySelector("#seed")).toBeTruthy();
 
@@ -59,11 +85,13 @@ test("reopening preserves the four measurements and minimal playback controls", 
     }
 
     expect(mode.value).toBe("Free");
-    const play = playback.querySelector("button")!;
-    expect(play.getAttribute("aria-label")).toBe("Resume");
+    const play = playback.querySelector<HTMLButtonElement>("#play")!;
+    expect(play.textContent).toBe("Resume");
     play.click();
-    await expect.poll(() => play.getAttribute("aria-label")).toBe("Pause");
+    await expect.poll(() => play.textContent).toBe("Pause");
     expect(controller.state.status).toBe("Running");
+    expect(timeline.disabled).toBe(true);
+    expect(controller.state.season).toBe(0);
     play.click();
     await expect.poll(() => controller.state.status).toBe("Paused");
     expect(seed.value).toBe("123");
@@ -115,15 +143,22 @@ test("Fluent controls reflect accepted settings and preserve the last valid dist
 
   try {
     await open("Parameters");
-    await open("Sun");
-    const sun = document.querySelector<HTMLSelectElement>("#sun-mode")!;
-    sun.value = "Static";
-    sun.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(controller.state.settings.mode).toBe("Static");
-    await expect
-      .poll(() => !!document.querySelector("input[name=azimuth]"))
-      .toBe(true);
-    expect(document.querySelector("input[name=cycle]")).toBeNull();
+    await open("Light");
+    const absorption = document.querySelector<HTMLInputElement>(
+      "input[name=absorption]",
+    )!;
+    enter(absorption, "1.25");
+    expect(controller.state.settings.absorption).toBe(1.25);
+    const intensity = document.querySelector<HTMLInputElement>(
+      "input[name=intensity]",
+    )!;
+    enter(intensity, "0.4");
+    expect(controller.state.settings.intensity).toBe(0.4);
+    document.querySelector<HTMLInputElement>("input[name=shade]")!.click();
+    expect(controller.state.settings.shade).toBe(false);
+    expect(
+      document.querySelector("#sun-mode, input[name=cycle], input[name=night]"),
+    ).toBeNull();
 
     await open("Space");
     const kill = document.querySelector<HTMLInputElement>("input[name=kill]")!;

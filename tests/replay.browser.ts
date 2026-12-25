@@ -3,6 +3,7 @@ import { test, expect, beforeAll, afterAll } from "vitest";
 import { Controller } from "../src/controller";
 import { defaults } from "../src/maple";
 import { Fields } from "../src/gpu/fields";
+import { PLAYBACK_TICK_MS, TICKS_PER_YEAR } from "../src/time";
 import { openScene } from "../src/scene";
 
 let fields: Fields;
@@ -20,9 +21,9 @@ afterAll(() => fields.engine.dispose());
 async function run(controller: Controller, target: number, fps = 0) {
   // Compare a direct advance with the same elapsed time split into display frames.
   if (!fps) {
-    controller.send({ type: "Advance", value: target / 75 });
+    controller.send({ type: "Advance", value: target / TICKS_PER_YEAR });
   } else {
-    for (let i = 0; i <= (target * fps) / 10; i++) {
+    for (let i = 0; i <= (target * fps * PLAYBACK_TICK_MS) / 1000; i++) {
       controller.frame((i * 1000) / fps);
     }
   }
@@ -63,32 +64,70 @@ test("matching commands reproduce growth", async () => {
   }
 });
 
-test("sun moves new tips only", async () => {
-  for (const seed of [41, 42, 43]) {
-    for (const azimuth of [90, 270]) {
-      const controller = new Controller(fields, {
-        ...defaults,
-        seed,
-        mode: "Static",
-        azimuth,
-      });
-      const tree = await run(controller, 600);
-      const meanX =
-        tree.segments.reduce((x, s) => x + s.tip.x, 0) / tree.segments.length;
-
-      expect(meanX * (azimuth === 90 ? 1 : -1)).toBeGreaterThan(0);
-
-      // Reverse the light after 600 ticks. Only newly formed wood can respond.
-      controller.send({ type: "Edit", values: { azimuth: 360 - azimuth } });
-      const moved = await run(controller, 620);
-
-      expect(moved.tick).toBe(620);
-      expect(moved.runId).toBe(tree.runId);
-
-      expect(moved.segments.length).toBeGreaterThan(tree.segments.length);
-      expect(
-        moved.segments.slice(0, tree.segments.length).map((s) => s.tip),
-      ).toEqual(tree.segments.map((s) => s.tip));
+test("winter stops growth and leaf income, then the canopy returns", async () => {
+  const controller = new Controller(fields, defaults);
+  for (const year of [0, 1, 2]) {
+    const start = year * TICKS_PER_YEAR;
+    const summer = await run(controller, start + 31);
+    expect(summer.leaves.some((leaf) => leaf.area > 0)).toBe(true);
+    const autumn = await run(controller, start + 56);
+    expect(autumn.leaves.every((leaf) => leaf.area === 0)).toBe(true);
+    const winter = await run(controller, start + 64);
+    const display = controller.state.display!;
+    const segments = display.values.subarray(8 * display.slots.size);
+    expect(segments.length).toBe(4 * winter.segments.length);
+    for (let i = 0; i < segments.length; i += 4) {
+      expect(segments[i]).toBe(0);
+      expect(segments[i + 1]).toBe(-1);
     }
+    expect(winter.leaves.every((leaf) => leaf.area === 0)).toBe(true);
+    expect(winter.segments).toEqual(autumn.segments);
+    expect(winter.buds).toEqual(autumn.buds);
+    expect(winter.reserve).toBeLessThan(autumn.reserve);
+    controller.previewSeason(0.375);
+    expect(winter.leaves.every((leaf) => leaf.area === 0)).toBe(true);
+    const spring = await run(controller, start + 90);
+    expect(spring.leaves.some((leaf) => leaf.area > 0)).toBe(true);
+    expect(spring.segments.length).toBeGreaterThan(winter.segments.length);
   }
+});
+
+test("maximum intensity cannot force a winter flush", async () => {
+  const controller = new Controller(fields, {
+    ...defaults,
+    intensity: 2,
+    shade: false,
+  });
+  const autumn = await run(controller, 56);
+  const winter = await run(controller, 74);
+  expect(winter.buds).toEqual(autumn.buds);
+  expect(winter.segments).toEqual(autumn.segments);
+  expect(winter.reserve).toBeLessThan(autumn.reserve);
+});
+
+test("changing absorption affects future shoots and preserves existing wood", async () => {
+  const controller = new Controller(fields, defaults);
+  const before = await run(controller, 600);
+  controller.send({ type: "Edit", values: { absorption: 0 } });
+  const after = await run(controller, 750);
+  const control = await run(new Controller(fields, defaults), 750);
+
+  expect(after.runId).toBe(before.runId);
+  expect(after.segments.length).toBeGreaterThan(before.segments.length);
+  expect(
+    after.segments.slice(0, before.segments.length).map((s) => s.tip),
+  ).toEqual(before.segments.map((s) => s.tip));
+  expect(
+    after.segments.slice(before.segments.length).map((s) => s.tip),
+  ).not.toEqual(
+    control.segments.slice(before.segments.length).map((s) => s.tip),
+  );
+});
+
+test("an unlit tree eventually exhausts its reserves and stops extending", async () => {
+  const controller = new Controller(fields, { ...defaults, intensity: 0 });
+  const starved = await run(controller, 450);
+  const later = await run(controller, 600);
+  expect(later.reserve).toBe(0);
+  expect(later.segments.length).toBe(starved.segments.length);
 });

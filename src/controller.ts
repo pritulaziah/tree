@@ -1,11 +1,16 @@
 import type { Settings } from "./maple";
 import { initialTree, type Tree } from "./model";
-import { dawn, advanceSun, type Sun } from "./sun";
 import { refill } from "./space";
 import { grow } from "./growth";
 import { sample, type DisplayFields } from "./gpu/steering";
 import type { Fields } from "./gpu/fields";
-import { TICK_MS, TICKS_PER_YEAR } from "./time";
+import {
+  PLAYBACK_TICK_MS,
+  PLAYBACK_SPEEDS,
+  seasonIndex,
+  TICKS_PER_YEAR,
+  yearPhase,
+} from "./time";
 
 export type Command =
   | { type: "Pause" | "Resume" | "Step" | "Reset" | "Randomize" | "Cancel" }
@@ -16,9 +21,10 @@ export type Command =
 export interface Snapshot {
   previous: Tree;
   tree: Tree;
-  sun: Sun;
   settings: Settings;
   fraction: number;
+  /** Display position within one year, including a paused preview. */
+  season: number;
   status: "Running" | "Paused" | "Pausing" | "Advancing";
   target: number;
   error: string;
@@ -47,9 +53,9 @@ export class Controller {
     this.state = {
       previous: tree,
       tree,
-      sun: dawn,
       settings: { ...settings },
       fraction: 1,
+      season: 0,
       status: "Running",
       target: 0,
       error: "",
@@ -80,6 +86,21 @@ export class Controller {
     this.listeners.clear();
   }
 
+  // Keep the calendar continuous between GPU commits, but never let a
+  // slow readback advance it by more than the pending growth step.
+  private syncSeason() {
+    const partial = Math.min(1, this.lagMs / PLAYBACK_TICK_MS);
+    this.state.season = yearPhase(this.state.tree.tick + partial);
+  }
+
+  previewSeason(phase: number) {
+    if (this.state.status !== "Paused" || !Number.isFinite(phase)) {
+      return;
+    }
+    this.state.season = Math.min(1, Math.max(0, phase));
+    this.emit();
+  }
+
   frame(nowMs: number) {
     const elapsedMs = nowMs - (this.previousTime ?? nowMs);
     this.previousTime = nowMs;
@@ -87,10 +108,22 @@ export class Controller {
     if (this.state.status === "Running") {
       this.lagMs += Math.max(0, elapsedMs) * this.state.settings.speed;
 
+      if (!this.busy) {
+        const previousSeason = seasonIndex(this.state.season);
+        this.syncSeason();
+        // Three season boundaries fall between commits in a 75-tick year.
+        if (
+          this.lagMs < PLAYBACK_TICK_MS &&
+          previousSeason !== seasonIndex(this.state.season)
+        ) {
+          this.emit();
+        }
+      }
+
       // Only a new committed revision can restart interpolation.
       this.state.fraction = Math.max(
         this.state.fraction,
-        Math.min(1, this.lagMs / TICK_MS),
+        Math.min(1, this.lagMs / PLAYBACK_TICK_MS),
       );
       this.scheduleTick();
     }
@@ -116,6 +149,7 @@ export class Controller {
       state.fraction = 1;
     } else if (type === "Resume") {
       state.status = "Running";
+      this.syncSeason();
       state.target = 0;
       this.suspend();
     } else if (type === "Step" && state.status === "Paused" && !this.busy) {
@@ -150,7 +184,7 @@ export class Controller {
       state.tree.runId + 1,
     );
     state.display = null;
-    state.sun = dawn;
+    state.season = 0;
     state.target = 0;
     state.fraction = 1;
 
@@ -170,22 +204,17 @@ export class Controller {
     };
 
     if (
+      !PLAYBACK_SPEEDS.some((speed) => speed === next.speed) ||
       !(next.kill > 0 && next.radius > next.kill) ||
+      next.absorption < 0 ||
+      next.absorption > 2 ||
+      next.intensity < 0 ||
+      next.intensity > 2 ||
       Object.values(next).some(
         (value) => typeof value === "number" && !Number.isFinite(value),
       )
     ) {
       return false;
-    }
-
-    // Freeze the direction currently on screen when switching to manual light.
-    if (next.mode === "Static" && state.settings.mode !== "Static") {
-      next.elevation = (Math.asin(state.sun.direction.y) * 180) / Math.PI;
-      next.azimuth =
-        ((Math.atan2(state.sun.direction.x, -state.sun.direction.z) * 180) /
-          Math.PI +
-          360) %
-        360;
     }
 
     state.settings = next;
@@ -208,13 +237,13 @@ export class Controller {
     }
 
     const tickDue =
-      state.status === "Running" && this.lagMs >= TICK_MS - 0.000001;
+      state.status === "Running" && this.lagMs >= PLAYBACK_TICK_MS - 0.000001;
     if (!this.stepRequested && state.status !== "Advancing" && !tickDue) {
       return;
     }
 
     if (state.status === "Running") {
-      this.lagMs = Math.max(0, this.lagMs - TICK_MS);
+      this.lagMs = Math.max(0, this.lagMs - PLAYBACK_TICK_MS);
     }
 
     this.busy = true;
@@ -226,8 +255,6 @@ export class Controller {
     const { tree, settings } = state;
 
     try {
-      const sun = advanceSun(state.sun, settings);
-
       // Keep attractors stable until a new year, topology change or spatial edit.
       const cacheKey = [
         tree.segments.length,
@@ -240,7 +267,7 @@ export class Controller {
         cacheKey === this.pointsKey ? tree.points : refill(tree, settings);
 
       const input = { ...tree, points };
-      const summary = await sample(this.fields, input, sun, settings);
+      const summary = await sample(this.fields, input, settings);
 
       // Reset or device loss can invalidate the tree during GPU readback.
       if (tree !== state.tree || this.stopped) {
@@ -248,14 +275,14 @@ export class Controller {
       }
 
       const start = performance.now();
-      const next = grow(input, summary, sun, settings);
+      const next = grow(input, summary, settings);
       this.cpuMs = performance.now() - start;
 
-      // Publish geometry, sunlight and debug data as a single revision.
+      // Publish geometry, exposure and debug data as a single revision.
       this.pointsKey = cacheKey;
       state.previous = tree;
       state.tree = next;
-      state.sun = sun;
+      this.syncSeason();
       state.display = summary.display ?? null;
 
       if (
@@ -268,7 +295,9 @@ export class Controller {
         this.stepRequested = false;
       }
       state.fraction =
-        state.status === "Running" ? Math.min(1, this.lagMs / TICK_MS) : 1;
+        state.status === "Running"
+          ? Math.min(1, this.lagMs / PLAYBACK_TICK_MS)
+          : 1;
     } catch (error) {
       console.error(error);
       if (tree === state.tree) {

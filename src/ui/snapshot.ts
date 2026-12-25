@@ -1,10 +1,11 @@
 import type { Controller } from "../controller";
+import { leafAppearance } from "../view/seasons";
 import { TICKS_PER_YEAR } from "../time";
 
 // The simulation reuses its state object. React needs a stable snapshot
 // between publications and a fresh identity when visible values change.
 function summarize(controller: Controller) {
-  const { tree, settings, status, error } = controller.state;
+  const { tree, settings, status, error, season, fraction } = controller.state;
   let height = 0;
   let leaves = 0;
   let axes = 1;
@@ -13,7 +14,7 @@ function summarize(controller: Controller) {
     height = Math.max(height, segment.tip.y);
   }
   for (const leaf of tree.leaves) {
-    if (leaf.area > 0) {
+    if (leafAppearance(tree, leaf, season, fraction).visible) {
       leaves++;
     }
   }
@@ -25,6 +26,7 @@ function summarize(controller: Controller) {
 
   return {
     settings,
+    season,
     status,
     error,
     height,
@@ -50,13 +52,13 @@ export function createSummaryStore(controller: Controller) {
     // Sample growth ticks at most ten times per second. Commands,
     // errors and the last tick before a pause must be visible immediately.
     if (
+      state.status === "Advancing" &&
       now - lastUpdate < 100 &&
       state.tree.tick !== current.tick &&
       state.tree.runId === current.run &&
       state.status === current.status &&
       state.settings === current.settings &&
-      state.error === current.error &&
-      state.status !== "Paused"
+      state.error === current.error
     ) {
       return;
     }

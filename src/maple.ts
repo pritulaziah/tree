@@ -15,14 +15,10 @@ export const defaults = {
   kill: 0.1,
   density: 1,
 
-  // Cycle duration uses simulation seconds. Night growth draws on reserves.
-  mode: "Dynamic" as "Dynamic" | "Static",
-  cycle: 60,
+  // Diffuse light and attenuation per unit of overlying leaf area.
   intensity: 1,
   shade: true,
-  night: 0.2,
-  azimuth: 90,
-  elevation: 35,
+  absorption: 0.65,
 
   // Appearance and diagnostics do not affect growth.
   bark: 0.8,

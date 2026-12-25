@@ -1,37 +1,15 @@
 @group(0) @binding(1) var<storage, read> positions: array<vec4f>;
-@group(0) @binding(2) var<storage, read> axes: array<vec4f>;
-@group(0) @binding(3) var<storage, read> density: array<f32>;
-@group(0) @binding(4) var<storage, read_write> exposure: array<vec4f>;
+@group(0) @binding(2) var<storage, read> transmission: array<f32>;
+@group(0) @binding(3) var<storage, read_write> exposure: array<vec4f>;
 
 fn lightAt(position: vec3f) -> f32 {
-    var shade = 0.0;
-
-    if (params.selfShading > 0.0 && params.sun.w > 0.0) {
-        // Skip the starting cell so a leaf cannot block its own light.
-        var previousCell = cellIndex(position);
-
-        // 84 steps span the diagonal of a 48-cell cube. Stop earlier when
-        // almost all direct light has already been absorbed.
-        for (var stepIndex = 1; stepIndex < 84; stepIndex++) {
-            let distanceToSample = f32(stepIndex) * params.cellSize;
-            let cell = cellIndex(position + params.sun.xyz * distanceToSample);
-            if (cell >= OUTSIDE_GRID) {
-                break;
-            }
-
-            if (cell != previousCell) {
-                shade += density[cell];
-                previousCell = cell;
-            }
-
-            if (shade > 6.0) {
-                break;
-            }
-        }
+    // A bare tree or uniform light bypasses the column scan entirely.
+    let cell = cellIndex(position);
+    if (params.selfShading == 0.0 || cell == OUTSIDE_GRID) {
+        return params.availableLight;
     }
 
-    // Keep a small diffuse component under dense foliage during the day.
-    return min(1.0, params.sun.w * (0.09 + 0.91 * exp(-1.25 * shade)));
+    return params.availableLight * transmission[cell];
 }
 
 @compute @workgroup_size(64)
@@ -45,16 +23,14 @@ fn main(@builtin(global_invocation_id) thread: vec3u) {
     let light = lightAt(position);
 
     if (slot >= u32(params.counts.x)) {
-        // Both faces of a leaf can collect light. Reserve w for its income.
+        // Exposure is normalized for display. Income retains the full intensity.
         let area = positions[slot].w;
-        let facing = abs(dot(axes[slot].xyz, params.sun.xyz));
-        let income = light * area * (0.35 + 0.65 * facing);
-        exposure[slot] = vec4f(0, 0, 0, income);
+        exposure[slot] = vec4f(min(1.0, light), 0, 0, area * light);
         return;
     }
 
-    // Buds compare opposite neighbors on each axis. Direct sun still gives
-    // them a heading when all six samples have equal brightness.
+    // Equal light on opposite sides cancels. Upward bias is handled
+    // separately in the direction pass, even in a fully open canopy.
     let dx = vec3f(params.cellSize, 0, 0);
     let dy = vec3f(0, params.cellSize, 0);
     let dz = vec3f(0, 0, params.cellSize);
@@ -64,5 +40,5 @@ fn main(@builtin(global_invocation_id) thread: vec3u) {
         lightAt(position + dz) - lightAt(position - dz),
     );
 
-    exposure[slot] = vec4f(gradient + params.sun.xyz * light, light);
+    exposure[slot] = vec4f(gradient, min(1.0, light));
 }
