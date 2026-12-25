@@ -2,7 +2,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
-import { Vector3 } from "../model";
+import { SEEDLING_RADIUS, Vector3 } from "../model";
 import type { Snapshot } from "../controller";
 import { createMaterials } from "./materials";
 import { leafAppearance } from "./seasons";
@@ -187,7 +187,7 @@ function updateWood(
     const length = Vector3.Distance(base, tip);
     const end = tangents[i];
     let start = end;
-    let baseRadius = radii[i] * 1.55;
+    let baseRadius = radii[i];
 
     if (continues) {
       start = tangents[parent];
@@ -199,6 +199,8 @@ function updateWood(
       baseRadius = radii[i] * 1.2;
     } else {
       start = Vector3.Up();
+      // Only the wood added since germination forms a visible root flare.
+      baseRadius += 0.25 * Math.max(0, radii[i] - SEEDLING_RADIUS);
     }
 
     const incoming = start.scale(length);
@@ -229,7 +231,9 @@ function updateWood(
       }
       depth.normalize();
       right = Vector3.Cross(depth, axis).normalize();
-      const radius = baseRadius + (radii[i] - baseRadius) * t;
+      // Ease the flare into the first node and keep its upper ring exact.
+      const baseWeight = parent < 0 ? (1 - t) ** 2 : 1 - t;
+      const radius = radii[i] + (baseRadius - radii[i]) * baseWeight;
       const first = (i * RINGS + ring) * stride;
 
       if (ring === 0 && continues) {

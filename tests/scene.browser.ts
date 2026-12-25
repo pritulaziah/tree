@@ -225,6 +225,45 @@ test("joins consecutive rings", async () => {
   scene.getEngine().dispose();
 });
 
+test("the root flare develops with the trunk and eases into the first node", async () => {
+  const scene = await openScene(document.createElement("canvas"));
+  try {
+    const controller = new Controller(
+      new Fields(scene.getEngine() as WebGPUEngine),
+      defaults,
+    );
+    const state = controller.state;
+    const draw = createTreeView(scene);
+    const sample = () => {
+      draw(state);
+      const mesh = scene.getMeshByName("Wood")!;
+      const positions = mesh.getVerticesData("position")!;
+      return [0, 1, 2, 3].map((i) =>
+        Math.hypot(positions[i * 30], positions[i * 30 + 2]),
+      );
+    };
+    const seedling = sample();
+    expect(seedling[0]).toBeCloseTo(seedling[3], 6);
+    state.previous = state.tree;
+    state.tree = {
+      ...state.tree,
+      tick: 100,
+      segments: [{ ...state.tree.segments[0], radius: 0.05 }],
+    };
+    state.fraction = 0.5;
+    const halfway = sample();
+    expect(halfway[3]).toBeCloseTo(0.027, 6);
+    state.fraction = 1;
+    const mature = sample();
+    expect(mature[0]).toBeGreaterThan(halfway[0]);
+    expect(mature[0]).toBeGreaterThan(mature[3]);
+    expect(mature[0] - mature[1]).toBeGreaterThan(mature[2] - mature[3]);
+    expect(mature[3]).toBeCloseTo(0.05, 6);
+  } finally {
+    scene.getEngine().dispose();
+  }
+});
+
 test("wood curves through a bend and the shadow follows the same surface", async () => {
   const scene = await openScene(document.createElement("canvas"));
   const engine = scene.getEngine();

@@ -2,6 +2,9 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 
 export { Vector3, Vector3 as V };
 
+// Metres at the first node, before the root flare develops.
+export const SEEDLING_RADIUS = 0.004;
+
 // IDs start at one. A zero parent identifies the single root segment.
 export interface Segment {
   id: number;
@@ -66,7 +69,7 @@ export function initialTree(seed: number, runId: number): Tree {
         id: 1,
         parentId: 0,
         tip: new Vector3(0, 0.11, 0),
-        radius: 0.004,
+        radius: SEEDLING_RADIUS,
         birthTick: 0,
         order: 0,
         angle: variation(seed, 1, 0, 1) * Math.PI,

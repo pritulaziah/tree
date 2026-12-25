@@ -110,11 +110,21 @@ test("primary limbs curve as new shoots respond to their surroundings", async ()
   expect(curved.length).toBeGreaterThanOrEqual(3);
 });
 
-test("young maples branch on both sides of opposite bud pairs", async () => {
+test("young maples taper toward their tips and branch on both sides of opposite bud pairs", async () => {
   const wins = [0, 0];
   for (const seed of [defaults.seed, 1, 41, 42, 43, 123]) {
     const controller = new Controller(fields, { ...defaults, seed });
+    const basal: number[] = [];
+    let inverted = false;
     const unsubscribe = controller.subscribe(({ tree, previous }) => {
+      if (tree.tick % TICKS_PER_YEAR === 0) {
+        basal[tree.tick / TICKS_PER_YEAR] = tree.segments[0].radius;
+      }
+      inverted ||= tree.segments.some(
+        (segment) =>
+          segment.parentId !== 0 &&
+          segment.radius > tree.segments[segment.parentId - 1].radius + 1e-12,
+      );
       if (tree.segments.length === previous.segments.length) {
         return;
       }
@@ -137,8 +147,23 @@ test("young maples branch on both sides of opposite bud pairs", async () => {
         }
       }
     });
-    const tree = await run(controller, 12 * TICKS_PER_YEAR);
+    const tree = await run(controller, 15 * TICKS_PER_YEAR);
     unsubscribe();
+    expect(inverted, `inverted taper on seed ${seed}`).toBe(false);
+    expect(basal[15]).toBeGreaterThan(basal[10]);
+    expect(basal[10]).toBeGreaterThan(basal[5]);
+    const stem = tree.segments.filter((segment) => segment.order === 0);
+    const lowestFork = Math.min(
+      ...tree.segments
+        .filter(
+          (segment) =>
+            segment.order === 1 &&
+            tree.segments[segment.parentId - 1].order === 0,
+        )
+        .map((segment) => segment.parentId),
+    );
+    const belowFork = stem.filter((segment) => segment.id < lowestFork);
+    expect(basal[15]).toBeGreaterThan(belowFork[belowFork.length - 1].radius);
 
     // A lateral increases branch order. An internode along a limb does not.
     const branches = tree.segments.filter(

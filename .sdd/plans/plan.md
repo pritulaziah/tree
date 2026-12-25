@@ -106,6 +106,12 @@
 - Test the seasonal curve, stacked foliage, mirrored gradients, zero light and the three Light controls. Check that a preview cannot affect growth.
 - Recheck the reference crown and deterministic replay after tuning the energy budget.
 
+## Secondary growth correction
+
+- Reproduce the inverted lower trunk and delayed response to a distant fork.
+- Separate whole-subtree support from the actual funded cambial increment. Smooth the root flare at the ground.
+- Measure the lower stem across six seeds, verify seasonal and energy constraints and recheck the mature crown.
+
 ## Corrections to growth and competition
 
 - Reproduce the mirrored-bud, shade, trunk threshold, starvation and branch counter defects with small fixtures.

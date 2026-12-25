@@ -67,7 +67,9 @@ autumn, then disappear in winter. Each season lasts a quarter of the year.
 | 4× | 7.5 s | 7 min 30 s |
 
 In spring, the maple draws on stored energy to open buds and extend
-shoots. The trunk thickens fastest in summer. New branches stop forming
+shoots. New shoots increase the amount of wood needed along their path
+back to the root. The trunk and branches thicken gradually, with the
+highest growth rate in summer. New branches stop forming
 in autumn as the leaves turn and drop. In winter, the tree ages and uses
 a little stored energy. Its branches and trunk stay the same size.
 Opening leaves and thickening wood both consume stored energy. If the tree
@@ -84,7 +86,7 @@ Changing light availability leaves the scene bright enough to inspect.
 - [Growth model and research](.sdd/research/tree-growth-algorithms.md)
   explains the choice of algorithms and links to the original papers.
 - [Specifications](.sdd/README.md) describe the model and GPU pipeline.
-- [Growth checks](reports/growth.md) compare six seeds and apical dominance settings.
+- [Growth checks](reports/growth.md) cover stem taper, branching and apical dominance.
 - [Earlier validation report](reports/maple.md) records historical performance.
 - [Current tasks](TODO.md) and [future ideas](.sdd/backlog.md) track work.
 - [Agent instructions](AGENTS.md) describe the repository workflow.

@@ -26,6 +26,10 @@ Test the clock, resource conservation, parent graph validation and command order
 
 At year 12 with the default seed, compare the direction of successive primary internodes. Verify a visible mean turn above 3 degrees and no turn beyond the 35-degree steering limit. Check that multiple long limbs bow away from the straight line joining their ends. Retain the mature spread and first attachment checks. Inspect the mesh numerically at a controlled bend for an off-chord intermediate ring, a shared junction and stationary endpoints. Check the same geometry in the shadow mesh.
 
+## Secondary growth
+
+Compare equal stems with and without a distant fork in a single growing tick. Check that the fork increases demand at the base immediately. Test full and partial funding, zero reserves and winter. On seeds 42891, 1, 41, 42, 43 and 123 check the parent-to-child taper of all axes through year 15. Compare basal diameter at 11 cm with the trunk below the first branch and with the diameter at years 5 and 10. Verify the root flare separately from the model radius, including its interpolation and the exact seam with the next segment.
+
 ## Seasonal checks
 
 For FR-08, compare every winter tick against the last autumn geometry. Check the reserve debit, frozen bud credits, zero open area and zero GPU income at maximum intensity. Verify spring recovery, autumn suppression of lateral shoots and unchanged winter geometry even with fully funded buds. Repeat across multiple years.

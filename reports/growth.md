@@ -1,5 +1,42 @@
 # Maple growth checks
 
+## Secondary growth correction
+
+The earlier solver passed each child's partially adjusted radius to its
+parent. The delay compounded over many internodes. Under the default
+settings on `8cf8282`, the stem at 11 cm above ground was thinner than
+the stem near 1.3 m by year 15.
+
+The corrected solver counts every supported internode in a single pass.
+Each contributes the cross section of one 3 mm radius twig. The target
+radius is the twig radius times the square root of the count. A lower
+trunk multiplier of `1 + 0.2 exp(-height / 0.6 m)` increases basal support.
+Only the local radius response is smoothed. The same seasonal and energy
+limits apply to all axes. The mesh blends a short root flare into the
+first node. This visual detail is excluded from the measurements below.
+
+### Diameter in centimetres
+
+On seed 42891, the two measurements follow the same stem nodes 11 cm
+and 130.6 cm above ground. The tests use 75 ticks per year with no edits.
+
+| Year | Earlier at 11 cm | Corrected at 11 cm | Earlier at 130.6 cm | Corrected at 130.6 cm |
+| ---: | ---: | ---: | ---: | ---: |
+| 5 | 1.65 | 3.44 | 1.35 | 1.92 |
+| 10 | 2.60 | 8.55 | 2.91 | 6.49 |
+| 15 | 4.22 | 12.80 | 5.83 | 10.08 |
+| 20 | 7.00 | 16.01 | 8.65 | 12.74 |
+| 25 | 9.96 | 18.74 | 11.19 | 15.07 |
+
+Across the six seeds listed below, no child was thicker than its parent
+in 6,750 growth ticks through year 15. Basal diameters at that age ranged
+from 12.80 to 13.27 cm. A separate 40-year run on seed 42891 measured
+4.04 m in height and 3.27 m in mean horizontal span. The model uses
+illustrative coefficients. These figures describe the simulator and
+do not predict the dimensions of a real maple.
+
+## Earlier runs
+
 Revision `249221d` ran on Windows x64 with Node 22.23.3, Babylon.js 9.40.0,
 Chromium 161 and WebGPU on NVIDIA Blackwell. The controller started each
 tree at tick zero with default settings except where indicated. Direct

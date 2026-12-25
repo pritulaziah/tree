@@ -19,6 +19,7 @@ import {
 
 // Count active growth ticks only. Winter neither increases nor resets stress.
 const SHADE_DORMANCY_TICKS = 15;
+const TWIG_RADIUS = 0.003;
 
 function segmentBase(segments: Segment[], segment: Segment) {
   return segments[segment.parentId - 1]?.tip ?? Vector3.Zero();
@@ -125,7 +126,7 @@ function extend(tree: Tree, source: Bud, axis: Vector3, settings: Settings) {
     id: segmentId,
     parentId: parent.id,
     tip,
-    radius: 0.003,
+    radius: TWIG_RADIUS,
     birthTick: tree.tick,
     order,
     angle,
@@ -508,7 +509,9 @@ function fundTissues(tree: Tree, rates: SeasonalRates) {
     return;
   }
 
-  const childArea = new Float64Array(tree.segments.length);
+  // Count one pipe of twig cross section per internode. Passing the full
+  // load down the tree lets even a distant fork affect the base this tick.
+  const pipes = new Uint32Array(tree.segments.length).fill(1);
   const radialGrowth = new Float64Array(tree.segments.length);
   const leafGrowth = new Float64Array(tree.leaves.length);
   const livingSegments = new Set(
@@ -520,8 +523,11 @@ function fundTissues(tree: Tree, rates: SeasonalRates) {
   // funded fraction. Collect all requests before spending on any one limb.
   for (let i = tree.segments.length - 1; i >= 0; i--) {
     const segment = tree.segments[i];
-    const target =
-      Math.sqrt(0.000009 + childArea[i]) * (segment.order === 0 ? 1.006 : 1);
+    // Only the local cambium responds gradually. The lower stem needs
+    // extra support, which fades over the first 0.6 m of trunk height.
+    const taper =
+      segment.order === 0 ? 1 + 0.2 * Math.exp(-segment.tip.y / 0.6) : 1;
+    const target = TWIG_RADIUS * Math.sqrt(pipes[i]) * taper;
     const radius =
       segment.radius +
       0.06 * rates.thickening * Math.max(0, target - segment.radius);
@@ -533,7 +539,7 @@ function fundTissues(tree: Tree, rates: SeasonalRates) {
     cost += WOOD_COST * Math.PI * length * radialGrowth[i];
 
     if (segment.parentId) {
-      childArea[segment.parentId - 1] += radius ** 2;
+      pipes[segment.parentId - 1] += pipes[i];
       if (livingSegments.has(segment.id)) {
         livingSegments.add(segment.parentId);
       }

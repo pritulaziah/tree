@@ -221,6 +221,60 @@ test("shade can reverse before death", () => {
   );
 });
 
+// Identical wood below a remote fork isolates the signal reaching the base.
+function stemWithFork(fork: boolean, reserve: number) {
+  const tree = initialTree(1, 1);
+  tree.tick = 18;
+  tree.reserve = reserve;
+  tree.buds = [];
+  for (let id = 2; id <= 12; id++) {
+    tree.segments.push({
+      ...tree.segments[0],
+      id,
+      parentId: id - 1,
+      tip: new Vector3(0, id * 0.11, 0),
+      radius: 0.004,
+    });
+  }
+  if (fork) {
+    tree.segments.push({
+      ...tree.segments[0],
+      id: 13,
+      parentId: 11,
+      order: 1,
+      tip: new Vector3(0.1, 1.26, 0),
+    });
+  }
+  return tree;
+}
+
+test("a distant fork increases basal growth in the same growing tick", () => {
+  const plain = advance(stemWithFork(false, 1), 0.6, 1, 0);
+  const forked = advance(stemWithFork(true, 1), 0.6, 1, 0);
+  // The fork should make a measurable difference, not just a rounding error.
+  expect(forked.segments[0].radius - plain.segments[0].radius).toBeGreaterThan(
+    1e-6,
+  );
+});
+
+test.each([1, 0.00131])(
+  "stem taper survives a shared reserve of %s",
+  (reserve) => {
+    const tree = stemWithFork(true, reserve);
+    const next = advance(tree, 0.6, 1, 0);
+    for (const segment of next.segments.slice(1)) {
+      expect(next.segments[segment.parentId - 1].radius).toBeGreaterThanOrEqual(
+        segment.radius,
+      );
+    }
+    expect(next.segments[0].radius).toBeGreaterThan(tree.segments[0].radius);
+    expect(growthCost(tree, next) + next.reserve).toBeCloseTo(
+      reserve - tree.segments.length * 0.0001,
+      10,
+    );
+  },
+);
+
 test("wood never shrinks or moves", () => {
   const tree = root();
   const nextTree = advance(tree);
