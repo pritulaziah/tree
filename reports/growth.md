@@ -1,6 +1,46 @@
 # Maple growth checks
 
-## Secondary growth correction
+## Growth audit at `677cd56`
+
+Seed 42891 ran for 4,500 biological ticks in Chromium with WebGPU, using
+default settings and no edits. The first lateral opened at tick 233
+(3.11 years). Counts exclude the main stem. Span averages the X and Z
+extents of the stem tips. Diameter is measured at the first node, 11 cm
+above ground, excluding the root flare.
+
+| Year | Laterals | Height (m) | Span (m) | Diameter (cm) |
+| ---: | ---: | ---: | ---: | ---: |
+| 5 | 3 | 1.98 | 0.40 | 3.44 |
+| 7 | 7 | 2.41 | 1.23 | 5.07 |
+| 12 | 46 | 2.99 | 2.06 | 10.37 |
+| 15 | 65 | 3.21 | 2.36 | 12.73 |
+| 20 | 98 | 3.50 | 2.67 | 15.94 |
+| 40 | 193 | 4.08 | 3.33 | 24.83 |
+| 60 | 223 | 4.26 | 3.49 | 27.20 |
+
+Across the run, existing nodes stayed fixed and never lost radius. Winter
+ticks produced no growth or light income. No axis funded two lateral buds
+in a single tick. Counting spent lateral buds and counting changes of
+branch order gave the same result at every tick. Reconstructing tissue
+costs from changes in wood volume, leaf area and segment count balanced
+reserve and shoot credit to within `4e-13` energy units per tick.
+
+For the step from tick 1295 to 1296, all 1,242 attraction points cleared
+the wood. Of these, 1,179 had a GPU owner and every owner was eligible.
+
+Additional runs checked new tips against older siblings and compared
+successive bud pairs after transporting their directions around bends.
+The default run, a 10° departure angle and a run with density, upward
+bias and light steering set to zero each covered 18 years. The 3 cm
+internode run covered 20 years. No new tip entered an older sibling's
+stem. The minimum acute angle between successive bud planes on the same
+axis exceeded 84° in all four runs.
+
+These observations cover a single seed. Height increased by only 18 cm
+from year 40 to year 60. Mature growth still needs calibration across
+seeds before drawing conclusions about the shape of real maples.
+
+## Earlier secondary growth correction at `fa67b8a`
 
 The earlier solver passed each child's partially adjusted radius to its
 parent. The delay compounded over many internodes. Under the default
