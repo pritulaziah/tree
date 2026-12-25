@@ -35,4 +35,8 @@ With no claims, omit the space term. With uniform illumination, omit the gradien
 
 Separate activation from allocation. Evaluate lateral buds by maturity, local light, free space and distance along their axis to a live tip. Favor a continuing investment over scattering fractional credit across every dormant bud. Use smooth responses rather than a fixed trunk height or a multiple of the internode setting. Stronger dominance must reduce lateral opportunity for otherwise identical buds. Do not prescribe branch counts at specific ages.
 
+Trace each axis through segments of equal branch order. Measure path length to its active terminal in metres. The terminal signal decays exponentially over 0.6 m. Without an active terminal, inhibition is zero. Rank uncommitted lateral buds using tree maturity, bud age, release from inhibition, canopy transmission and local demand. Seed a small persistent difference between otherwise equivalent buds. New candidates must score above 0.15. These parameters are illustrative.
+
+Prefer work in progress on each axis. Choose at most one new lateral when no eligible lateral on that axis needs more credit. A fully funded but blocked bud can retry without drawing more resources. An open lateral produces a new axis with its own terminal.
+
 Use a stronger leader preference in young trees. Ease that preference as branch order and age increase. Gradually reduce extension after the maturity target. A mature tree can still grow into new openings. Existing woody segments retain their endpoints when the light changes.

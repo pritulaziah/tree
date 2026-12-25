@@ -18,4 +18,6 @@ A leaf earns its open area times local light. Fold income into segment totals. K
 4. Apply the [annual rates](004-growth-algorithms.md). Winter uses 20% of normal maintenance. Open leaf area already tracks unfolding and leaf fall. Do not apply the seasonal light factor a second time.
 5. Use canopy transmission before clamping exposure. Track stress for buds receiving less than 15% of available light during the growing season. Scaling nonzero intensity alone must leave relative stress unchanged. After 15 stressed ticks a bud goes dormant. Renewed light can reverse stress. After 45 stressed ticks and exhausted reserves the bud may die. Preserve established wood.
 
+One credit constructs a shoot including the initial wood. For established tissues use 1,000 credits per cubic metre of added wood and 0.2 credits per square metre of newly opened leaf area. Sum all positive costs first and apply the same affordable fraction to increases in squared radius and leaf area. These are tuning coefficients for a simplified model. Loss of area has zero cost and earns no credit.
+
 Zero intensity stops new income. Stored energy can sustain growth until reserves run out. Changes in absorption affect subsequent decisions and leave existing endpoints fixed.

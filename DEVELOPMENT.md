@@ -92,6 +92,13 @@ JSON. The CLI respects [.gitignore](.gitignore) and
 [.prettierignore](.prettierignore). Markdown, WGSL and the npm lockfile
 stay unchanged.
 
+For growth changes, run `npm test` and `npm run browser -- replay`.
+The unit fixtures check resource accounting and compare buds under matched
+conditions. The WebGPU replay suite checks six seeds at years 5, 7 and 12,
+compares the branch counter with spent lateral buds and checks that both
+sides of opposite bud pairs win. Use `npm run browser -- scene` to check
+the mature crown at year 40.
+
 For a camera change, run the scene tests and inspect the live view.
 
 ```sh

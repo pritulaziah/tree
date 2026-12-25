@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
 import { initialTree, living, Vector3, type Tree } from "../src/model";
+import { TICKS_PER_YEAR } from "../src/time";
 import { grow } from "../src/growth";
 import { defaults } from "../src/maple";
 
@@ -85,10 +86,84 @@ test.each([0, 0.00021, 1])(
   },
 );
 
-test("dominance delays laterals", () =>
-  expect(advance(root(), 1).buds[2].credit).toBeLessThan(
-    advance(root(), 0).buds[2].credit,
-  ));
+function youngLeader(height = 1.2) {
+  const tree = root();
+  tree.tick = 4 * TICKS_PER_YEAR + 10;
+  tree.segments[1].birthTick = tree.tick - 40;
+  tree.segments[1].tip.y = height;
+  return tree;
+}
+
+function lateralCredit(tree: Tree) {
+  return tree.buds.reduce(
+    (total, bud) => total + (bud.lateral ? bud.credit : 0),
+    0,
+  );
+}
+
+test("dominance reduces the investment in a lateral beside a live tip", () => {
+  const credit = [0, 0.4, 0.6, 1].map((d) =>
+    lateralCredit(advance(youngLeader(), d)),
+  );
+  expect(credit[0]).toBeGreaterThan(credit[1]);
+  expect(credit[1]).toBeGreaterThan(credit[2]);
+  expect(credit[2]).toBeGreaterThan(credit[3]);
+});
+
+test("only the selected lateral draws energy, including on later ticks", () => {
+  const newborn = advance(root());
+  expect(lateralCredit(newborn)).toBe(0);
+  const first = advance(youngLeader());
+  const second = advance(first);
+  const selected = first.buds.filter((b) => b.lateral && b.state === "Active");
+  expect(selected).toHaveLength(1);
+  expect(second.buds[selected[0].id - 1].credit).toBeGreaterThan(
+    selected[0].credit,
+  );
+  expect(
+    second.buds.filter((b) => b.state === "Dormant").every((b) => !b.credit),
+  ).toBe(true);
+});
+
+test("crossing 1.2 metres does not unlock a different growth regime", () => {
+  const below = lateralCredit(advance(youngLeader(1.1999)));
+  const above = lateralCredit(advance(youngLeader(1.2001)));
+  expect(below).toBeGreaterThan(0);
+  expect(Math.abs(above / below - 1)).toBeLessThan(0.001);
+});
+
+test("the apex suppresses older nodes along its own stem less than its neighbors", () => {
+  const investment = (distance: number) => {
+    const tree = youngLeader();
+    const parent = tree.segments[1];
+    tree.segments.push({
+      ...parent,
+      id: 3,
+      parentId: 2,
+      tip: parent.tip.add(Vector3.Right().scale(distance)),
+    });
+    tree.buds[1].segmentId = 3;
+    tree.buds[2].credit = 0.1;
+    const next = advance(tree, 1);
+    // Hold terminal height fixed and vary only the path along the stem.
+    return next.buds[2].credit - 0.1;
+  };
+  expect(investment(0.6)).toBeGreaterThan(investment(0.1));
+});
+
+test("sustained shade pauses funding until the bud recovers", () => {
+  const tree = youngLeader();
+  const bud = tree.buds[2];
+  bud.stress = 14;
+  bud.credit = 0.4;
+  bud.state = "Active";
+  const shaded = advance(tree, 0.6, 0.1);
+  expect(shaded.buds[2].state).toBe("Dormant");
+  expect(shaded.buds[2].credit).toBe(0.4);
+  const lit = advance(shaded);
+  expect(lit.buds[2].state).toBe("Active");
+  expect(lit.buds[2].credit).toBeGreaterThan(0.4);
+});
 
 test("blocks crossing proposals", () => {
   const tree = root();

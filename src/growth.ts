@@ -8,8 +8,8 @@ import {
   type Segment,
 } from "./model";
 import { rad, type Settings } from "./maple";
+import { TICKS_PER_YEAR } from "./time";
 import type { Summary } from "./gpu/steering";
-
 import {
   FULL_LEAF_AREA,
   leafOpening,
@@ -254,56 +254,54 @@ function growthBudget(
   return Math.min(tree.reserve, capacity);
 }
 
-function branchVigor(
-  tree: Tree,
-  parent: Segment,
-  bud: Bud,
-  aboveTrunk: number,
-) {
-  const leaderVigor = 1 / (1 + Math.max(0, aboveTrunk - 1.3) * 3);
+function branchVigor(parent: Segment, bud: Bud, axisLength: number) {
+  if (parent.order === 0) {
+    // As the leader rises, more of the budget goes to the crown.
+    return bud.lateral ? 1.2 : 1 / (1 + (parent.tip.y / 1.55) ** 4);
+  }
 
-  let scaffoldLength = 0;
   if (parent.order === 1) {
-    let limb = parent;
-    while (limb.order === 1) {
-      scaffoldLength++;
-      limb = tree.segments[limb.parentId - 1];
+    // As a primary limb extends, gradually favor forks over its tip.
+    const forkProgress = Math.max(0, Math.min(1, (axisLength - 8) / 5));
+    return bud.lateral ? 0.5 + forkProgress : 2.45 - forkProgress * 2;
+  }
+
+  return bud.lateral ? 0.35 : 1.23;
+}
+
+// Follow continuations of the same order. A fork has its own apex, even
+// if it happens to pass very close to the leader in world space.
+function traceAxes(tree: Tree) {
+  const roots = new Uint32Array(tree.segments.length);
+  const lengths = new Uint32Array(roots.length);
+  const distances = new Float64Array(roots.length).fill(Infinity);
+  for (const [i, segment] of tree.segments.entries()) {
+    const parent = tree.segments[segment.parentId - 1];
+    const continuation = parent?.order === segment.order;
+    roots[i] = continuation ? roots[parent.id - 1] : i;
+    lengths[i] = continuation ? lengths[parent.id - 1] + 1 : 1;
+  }
+
+  for (const bud of tree.buds) {
+    if (!bud.lateral && bud.state === "Active") {
+      distances[bud.segmentId - 1] = 0;
     }
   }
 
-  // After eight segments, redirect a primary limb's resources into forks.
-  const forkProgress = Math.max(0, Math.min(1, (scaffoldLength - 8) / 5));
-
-  if (bud.lateral) {
-    return parent.order === 1 ? 0.2 + forkProgress * 1.25 : 0.35;
+  for (let i = roots.length - 1; i > 0; i--) {
+    if (roots[i] !== i) {
+      const segment = tree.segments[i];
+      const parent = tree.segments[segment.parentId - 1];
+      distances[parent.id - 1] =
+        distances[i] + Vector3.Distance(parent.tip, segment.tip);
+    }
   }
-
-  if (parent.order === 0) {
-    return leaderVigor;
-  }
-
-  return parent.order === 1 ? 2.45 - forkProgress * 2 : 1.23;
+  return { roots, distances, lengths };
 }
 
-function measureDemand(
-  tree: Tree,
-  summary: Summary,
-  settings: Settings,
-  reserve: number,
-  availableLight: number,
-) {
-  const segmentCount = tree.segments.length;
-  const demand = new Float64Array(segmentCount);
-  const leaders = new Set(
-    tree.buds
-      .filter((bud) => living(bud) && !bud.lateral)
-      .map((bud) => bud.segmentId),
-  );
-
-  const weights = summary.buds.map((sample) => {
+function updateStress(tree: Tree, summary: Summary, availableLight: number) {
+  for (const sample of summary.buds) {
     const bud = tree.buds[sample.id - 1];
-    const parent = tree.segments[bud.segmentId - 1];
-
     if (
       !living(bud) ||
       !Number.isFinite(
@@ -321,54 +319,106 @@ function measureDemand(
       throw Error("Invalid bud sample");
     }
 
-    // Low seasonal light alone is not canopy shade. Compare the bud with
-    // the light a neighbor in the open would receive this tick.
+    // Low seasonal light alone is not canopy shade.
     if (availableLight > 0) {
       bud.stress =
         sample.transmission < 0.15
           ? bud.stress + 1
           : Math.max(0, bud.stress - 2);
     }
-    if (bud.stress >= SHADE_DORMANCY_TICKS) {
-      bud.state = "Dormant";
-    }
-    if (bud.stress >= SHADE_DORMANCY_TICKS * 3 && !reserve) {
+    if (bud.stress >= SHADE_DORMANCY_TICKS * 3 && !tree.reserve) {
       bud.state = "Dead";
+    } else if (bud.stress >= SHADE_DORMANCY_TICKS) {
+      bud.state = "Dormant";
+    } else if (!bud.lateral) {
+      bud.state = "Active";
+    }
+  }
+}
+
+function measureDemand(
+  tree: Tree,
+  summary: Summary,
+  settings: Settings,
+  rates: SeasonalRates,
+  budget: number,
+) {
+  updateStress(tree, summary, rates.light * settings.intensity);
+  const { roots, distances, lengths } = traceAxes(tree);
+  const weights = new Float64Array(summary.buds.length);
+  const developing = new Set<number>();
+  const candidates = new Map<
+    number,
+    { bud: Bud; score: number; weight: number; index: number }
+  >();
+  const years = tree.tick / TICKS_PER_YEAR;
+  // Young leaders gradually become able to support side shoots.
+  const maturity = years ** 3 / (years ** 3 + 2.8 ** 3);
+
+  for (const [index, sample] of summary.buds.entries()) {
+    const bud = tree.buds[sample.id - 1];
+    if (!living(bud) || bud.stress >= SHADE_DORMANCY_TICKS) {
+      continue;
+    }
+    const i = bud.segmentId - 1;
+    const parent = tree.segments[i];
+    const weight =
+      (sample.demand * branchVigor(parent, bud, lengths[i])) /
+      (1 + 0.35 * parent.order);
+    if (!bud.lateral) {
+      weights[index] = bud.credit < 1 ? weight : 0;
+      continue;
+    }
+    if (!rates.branching || !sample.exposure) {
+      continue;
     }
 
-    // A terminal bud suppresses its lateral neighbors most on young stems.
-    const suppression =
-      leaders.has(parent.id) && bud.lateral
-        ? 1 -
-          (0.9 * settings.dominance) /
-            (1 + tree.tick / 2500 + parent.order * 0.22)
-        : 1;
-    const age = tree.tick - parent.birthTick;
-    const maturity = bud.lateral ? Math.min(1, 0.05 + age / 140) : 1;
+    // The apex inhibits nearby buds most. A dormant or lost apex sends
+    // no signal, and distance is measured along the stem in metres.
+    const influence =
+      Math.exp(-distances[i] / 0.6) / (1 + years * 0.03 + parent.order * 0.22);
+    const release = 1 - 0.9 * settings.dominance * influence;
+    const axis = roots[i];
+    if (bud.credit > 0) {
+      bud.state = "Active";
+      if (bud.credit < 1) {
+        developing.add(axis);
+        weights[index] = weight * release;
+      }
+      continue;
+    }
 
-    // A young maple invests in a leader. Once the first scaffolds emerge,
-    // persistent terminals on major limbs win a greater share of each grant.
-    const aboveTrunk = parent.tip.y / (settings.length * 10);
-    const activation =
-      bud.lateral && parent.order === 0 && aboveTrunk < 1
-        ? Math.max(0.01, 1 - settings.dominance * 1.65)
-        : 1;
-    const vigor = branchVigor(tree, parent, bud, aboveTrunk);
-
-    const value = living(bud)
-      ? (sample.demand * suppression * vigor * maturity * activation) /
-        (1 + 0.35 * parent.order)
-      : 0;
-    demand[parent.id - 1] += value;
-    return value;
-  });
-
-  // Parents precede children, so a reverse traversal gathers all demand at the root.
-  for (let i = segmentCount - 1; i > 0; i--) {
-    demand[tree.segments[i].parentId - 1] += demand[i];
+    // A bud needs time to develop. Older sites gradually lose priority.
+    // Small, stable variation breaks ties between equally lit opposite buds.
+    const age = (tree.tick - parent.birthTick) / TICKS_PER_YEAR;
+    const readiness = (1 - Math.exp(-3 * age)) * Math.exp(-0.65 * age);
+    const vigor = 0.9 + 0.2 * variation(tree.seed, bud.id, parent.birthTick, 7);
+    const score =
+      maturity *
+      readiness *
+      release *
+      sample.transmission *
+      sample.demand *
+      vigor;
+    if (score > (candidates.get(axis)?.score ?? 0.15)) {
+      candidates.set(axis, { bud, score, weight: weight * release, index });
+    }
   }
 
-  return { weights, totalDemand: demand[0] };
+  // Finish one lateral per axis before starting another. A fully funded
+  // but obstructed bud can retry without monopolizing its parent forever.
+  if (budget > 0) {
+    for (const [axis, candidate] of candidates) {
+      if (!developing.has(axis)) {
+        candidate.bud.state = "Active";
+        weights[candidate.index] = candidate.weight;
+      }
+    }
+  }
+  return {
+    weights,
+    totalDemand: weights.reduce((sum, value) => sum + value, 0),
+  };
 }
 
 function distributeGrowth(
@@ -389,19 +439,19 @@ function distributeGrowth(
     tree,
     summary,
     settings,
-    tree.reserve,
-    rates.light * settings.intensity,
+    rates,
+    budget,
   );
 
   const pending: { bud: Bud; axis: Vector3 }[] = [];
   summary.buds.forEach((sample, i) => {
     const bud = tree.buds[sample.id - 1];
-    if (!living(bud)) {
+    if (bud.state !== "Active") {
       return;
     }
 
     const rate = bud.lateral ? rates.branching : rates.shoots;
-    if (rate === 0) {
+    if (rate === 0 || (bud.lateral && !sample.exposure)) {
       return;
     }
 
@@ -414,8 +464,7 @@ function distributeGrowth(
     bud.credit += grant;
     tree.reserve -= grant;
 
-    if (bud.credit >= 1 && settings.rate && bud.stress < SHADE_DORMANCY_TICKS) {
-      bud.state = "Active";
+    if (bud.credit >= 1 && settings.rate) {
       pending.push({ bud, axis: sample.axis });
     }
   });

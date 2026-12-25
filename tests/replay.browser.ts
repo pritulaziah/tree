@@ -1,6 +1,7 @@
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { Controller } from "../src/controller";
+import { living } from "../src/model";
 import { defaults } from "../src/maple";
 import { Fields } from "../src/gpu/fields";
 import { PLAYBACK_TICK_MS, TICKS_PER_YEAR } from "../src/time";
@@ -62,6 +63,61 @@ test("matching commands reproduce growth", async () => {
         0.0001,
       ),
     );
+  }
+});
+
+test("young maples branch on both sides of opposite bud pairs", async () => {
+  const wins = [0, 0];
+  for (const seed of [defaults.seed, 1, 41, 42, 43, 123]) {
+    const controller = new Controller(fields, { ...defaults, seed });
+    const unsubscribe = controller.subscribe(({ tree, previous }) => {
+      if (tree.segments.length === previous.segments.length) {
+        return;
+      }
+
+      // A pair with two living buds can have just one first winner.
+      const pairs = new Map<number, number[]>();
+      for (const bud of previous.buds) {
+        if (bud.lateral && living(bud)) {
+          const pair = pairs.get(bud.segmentId) ?? [];
+          pair.push(bud.id);
+          pairs.set(bud.segmentId, pair);
+        }
+      }
+      for (const pair of pairs.values()) {
+        if (pair.length === 2) {
+          const spent = pair.map((id) => tree.buds[id - 1].state === "Spent");
+          if (spent[0] !== spent[1]) {
+            wins[Number(spent[1])]++;
+          }
+        }
+      }
+    });
+    const tree = await run(controller, 12 * TICKS_PER_YEAR);
+    unsubscribe();
+
+    // A lateral increases branch order. An internode along a limb does not.
+    const branches = tree.segments.filter(
+      (segment) =>
+        segment.parentId &&
+        segment.order > tree.segments[segment.parentId - 1].order,
+    );
+    const counts = [5, 7, 12].map(
+      (year) =>
+        branches.filter((segment) => segment.birthTick <= year * TICKS_PER_YEAR)
+          .length,
+    );
+    const hud = createSummaryStore(controller);
+    const spent = tree.buds.filter((b) => b.lateral && b.state === "Spent");
+    expect(hud.getSnapshot().branches).toBe(spent.length);
+    hud.dispose();
+    expect(counts[0]).toBeGreaterThan(1);
+    expect(counts[1]).toBeGreaterThan(counts[0]);
+    expect(counts[2]).toBeGreaterThan(counts[1]);
+    expect(branches.some((segment) => segment.order > 1)).toBe(true);
+  }
+  for (const count of wins) {
+    expect(count / (wins[0] + wins[1])).toBeGreaterThan(0.25);
   }
 });
 
