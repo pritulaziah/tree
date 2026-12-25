@@ -20,6 +20,8 @@ const chromium = {
 };
 
 export default defineConfig({
+  // Keep built asset URLs relative so GitHub Pages can serve the app from a subpath.
+  base: "./",
   build: {
     rolldownOptions: {
       onwarn(warn, log) {

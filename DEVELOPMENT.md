@@ -72,6 +72,16 @@ the adapter, browser, viewport and seed alongside measurements. Follow the
 [measurement protocol](.sdd/specs/011-performance.md) and compare results
 with [the recorded runs](reports/maple.md).
 
+## Deploy to GitHub Pages
+
+The workflow in [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml)
+builds the application and deploys `dist/` on every push to `main`. You can also
+start it manually from the Actions tab.
+
+In the repository settings, set **Pages → Build and deployment → Source** to
+**GitHub Actions**. The relative `base` in [vite.config.ts](vite.config.ts)
+lets the site work from the repository subpath and from a custom domain.
+
 ## Prepare a change
 
 Start with the relevant [specification](.sdd/README.md). For a new
