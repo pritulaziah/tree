@@ -13,7 +13,10 @@ export function requireCompute(ok: boolean) {
   }
 }
 
-export async function openScene(canvas: HTMLCanvasElement): Promise<Scene> {
+export async function openScene(
+  canvas: HTMLCanvasElement,
+  beforeInit?: (engine: WebGPUEngine) => void,
+): Promise<Scene> {
   requireCompute(!!navigator.gpu);
   const engine = new WebGPUEngine(canvas, {
     enableAllFeatures: true,
@@ -22,6 +25,9 @@ export async function openScene(canvas: HTMLCanvasElement): Promise<Scene> {
   });
 
   try {
+    if (import.meta.env.DEV) {
+      beforeInit?.(engine);
+    }
     await engine.initAsync();
     engine.useReverseDepthBuffer = true;
     requireCompute(

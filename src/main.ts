@@ -31,7 +31,15 @@ async function start(): Promise<void> {
   message.textContent = "Preparing WebGPU and maple materials…";
 
   try {
-    const scene = await openScene(canvas);
+    const inspect =
+      import.meta.env.DEV &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
+      new URLSearchParams(location.search).has("inspector");
+
+    const loadScene = inspect
+      ? (await import("./dev/inspector")).openInspectedScene
+      : openScene;
+    const scene = await loadScene(canvas);
     const engine = scene.getEngine();
     const fields = new Fields(engine as WebGPUEngine);
     const controller = new Controller(fields, defaults);
@@ -54,29 +62,6 @@ async function start(): Promise<void> {
           message.textContent = "Controls could not load. Reload to try again.";
         }
       });
-
-    // Keep the developer tool out of the release graph and off by default.
-    if (
-      import.meta.env.DEV &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
-      new URLSearchParams(location.search).has("inspector")
-    ) {
-      void import("@babylonjs/inspector")
-        .then(({ ShowInspector }) => {
-          if (!scene.isDisposed) {
-            // Inline mode moves the canvas and its overlay together into
-            // the space between the developer tools.
-            const inspector = ShowInspector(scene, {
-              layoutMode: "inline",
-              leftPaneDefaultCollapsed: true,
-            });
-            scene.onDisposeObservable.addOnce(() => void inspector.dispose());
-          }
-        })
-        .catch((error) =>
-          console.error("Could not open Babylon.js Inspector", error),
-        );
-    }
 
     const suspend = () => controller.suspend();
     document.addEventListener("visibilitychange", suspend);

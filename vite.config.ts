@@ -74,6 +74,7 @@ export default defineConfig({
 
           for (const id of chunk.moduleIds) {
             if (
+              id.replaceAll("\\", "/").includes("/src/dev/") ||
               /\/node_modules\/(?:@babylonjs\/inspector|@fluentui\/react-charts)\//.test(
                 id.replaceAll("\\", "/"),
               )

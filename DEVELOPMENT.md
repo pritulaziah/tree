@@ -71,6 +71,29 @@ Append `?inspector` to the Vite development URL on localhost, 127.0.0.1
 or [::1] to load Babylon.js Inspector V2. Remove the flag and reload
 to return to the normal app. The simulation panel works independently.
 
+Select **GPU Memory** next to **Statistics** in the right toolbar. The
+pane refreshes twice a second. It tracks the scene device from engine
+startup, including allocations made while another tab is selected.
+The session peak includes transient allocations such as overlapping
+old and new render targets during resize.
+
+The project budget uses the drawing buffer area shown in the pane.
+Opening Inspector reduces the canvas width. Allow 128 MiB up to
+1920 × 1080 pixels, 192 MiB up to 2560 × 1440 and 320 MiB above that.
+These targets do not measure available VRAM or limit allocations.
+
+The estimate sums buffer sizes and texture blocks across mip levels,
+layers and MSAA samples. It assumes four bytes per Depth24Plus texel.
+Shadows include both attachments of the `Canopy depth` target.
+Geometry takes precedence over storage usage. Other buffers include
+uniforms and readbacks. Explicit destruction updates counts immediately.
+Garbage collection may release abandoned objects later. Presentation
+surfaces, pipelines, browser compositing and driver overhead are excluded.
+
+When upgrading Babylon.js, run `npm run browser -- gpuMemory` to verify
+that the local hook still observes the initial device assignment and
+that shadow texture labels still match.
+
 ## Keep the startup download small
 
 Import individual Fluent UI components and icons by name so Vite can
@@ -82,7 +105,7 @@ collapsed to preserve drafts.
 `npm run build` checks the 600 kB gzip startup JavaScript budget.
 It includes the engine, HUD, playback and their static dependencies,
 counting shared chunks once. It rejects a startup import of the editor
-and checks every chunk for Inspector and Fluent charts.
+and checks every chunk for Inspector, local development tools and Fluent charts.
 
 To verify the split, open a production preview with the browser cache
 disabled. Check the Network tab for the entry and App scripts. Open
