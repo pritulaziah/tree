@@ -8,6 +8,7 @@ import { Color4 } from "@babylonjs/core/Maths/math.color";
 import "@babylonjs/core/Engines/WebGPU/Extensions/engine.renderTarget";
 import "@babylonjs/core/ShadersWGSL/ShadersInclude/instancesDeclaration";
 import "@babylonjs/core/ShadersWGSL/ShadersInclude/instancesVertex";
+import { createLeafTexture } from "./leafTexture";
 import vertex from "./surface.vertex.wgsl?raw";
 import fragment from "./surface.fragment.wgsl?raw";
 import projection from "./projection.wgsl?raw";
@@ -41,6 +42,8 @@ function createMaterials(scene: Scene) {
           "position",
           ...(caster ? [] : ["normal", "uv"]),
           ...(define === "LEAF" ? ["detail"] : []),
+          ...(define === "BUD" ? ["budBreak"] : []),
+          ...(caster && define === "BUD" ? ["uv"] : []),
         ],
         uniforms: [
           "world",
@@ -49,6 +52,7 @@ function createMaterials(scene: Scene) {
           "solar",
           "season",
           "style",
+          "leafMaterial",
           "background",
           "scale",
           "extent",
@@ -65,14 +69,17 @@ function createMaterials(scene: Scene) {
 
   const materials = {
     wood: create("Maple bark", "WOOD"),
+    bud: create("Maple bud scales", "BUD"),
     leaf: create("Maple leaves", "LEAF"),
     ground: create("Shadow receiver", "GROUND"),
     caster: create("Wood depth", "WOOD", true),
+    budCaster: create("Bud depth", "BUD", true),
     leafCaster: create("Leaf depth", "LEAF", true),
   };
 
   materials.wood.setTexture("bark", new Texture(barkUrl, scene));
   materials.wood.setTexture("barkNormal", new Texture(normalUrl, scene));
+  materials.leaf.setTexture("leafRelief", createLeafTexture(scene));
   return { materials, shadowMap };
 }
 

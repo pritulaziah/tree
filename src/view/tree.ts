@@ -4,6 +4,7 @@ import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import { SEEDLING_RADIUS, Vector3, transportFrame } from "../model";
 import type { Snapshot } from "../controller";
+import { buildBud, updateBuds } from "./buds";
 import { buildLeafBlade } from "./leaf";
 import { sceneMaterials } from "./materials";
 import { leafAppearance } from "./seasons";
@@ -13,11 +14,16 @@ export function createTreeView(scene: Scene) {
   const { materials, shadowMap } = sceneMaterials(scene);
   const wood = new Mesh("Wood", scene);
   const leaves = new Mesh("Leaves", scene);
+  const buds = new Mesh("Buds", scene);
+  buildBud(buds);
+  buds.material = materials.bud;
+  buds.alwaysSelectAsActiveMesh = true;
   wood.material = materials.wood;
   leaves.material = materials.leaf;
 
   // Both passes draw the same buffers, including the current leaf instances.
-  shadowMap.renderList = [wood, leaves];
+  shadowMap.renderList = [wood, leaves, buds];
+  shadowMap.setMaterialForRendering(buds, materials.budCaster);
   shadowMap.setMaterialForRendering(wood, materials.caster);
   shadowMap.setMaterialForRendering(leaves, materials.leafCaster);
   const blade = buildLeafBlade(leaves);
@@ -50,9 +56,10 @@ export function createTreeView(scene: Scene) {
     shadowMap.resetRefreshCounter();
 
     const resize = segmentCount !== tree.segments.length;
-    const { tips, tangents } = updateWood(state, wood, resize);
+    const { tips, tangents, radii } = updateWood(state, wood, resize);
     segmentCount = tree.segments.length;
 
+    updateBuds(state, buds, tips, tangents, radii, matrix);
     updateLeaves(state, leaves, tips, tangents, matrix, blade);
   };
 }
@@ -232,7 +239,7 @@ function updateWood(state: Snapshot, wood: Mesh, resize: boolean) {
     wood.updateVerticesData("normal", normals);
   }
 
-  return { tips, tangents };
+  return { tips, tangents, radii };
 }
 
 function updateLeaves(

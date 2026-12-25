@@ -7,7 +7,7 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
 varying worldPosition: vec3f;
 varying worldNormal: vec3f;
 varying surfaceUV: vec2f;
-varying leafData: vec4f;
+varying organData: vec4f;
 
 uniform season: f32;
 uniform style: vec3f;
@@ -100,6 +100,11 @@ fn woodColor(point: vec3f, uv: vec2f, normal: vec3f, light: f32) -> vec3f {
 #endif
 
 #ifdef LEAF
+varying bladeAxis: vec3f;
+uniform leafMaterial: f32;
+var leafReliefSampler: sampler;
+var leafRelief: texture_2d<f32>;
+
 // Five palmate veins fan out from the petiole. Filter the fine veins
 // over the pixel footprint to keep distant foliage from shimmering.
 fn veins(uv: vec2f) -> f32 {
@@ -127,7 +132,7 @@ fn veins(uv: vec2f) -> f32 {
     return primary * min(1.0, 0.008 / width) + fine * taper * min(0.48, 0.0016 / width);
 }
 
-fn leafColor(uv: vec2f, data: vec4f, normal: vec3f, viewDir: vec3f, light: f32) -> vec3f {
+fn leafColor(uv: vec2f, data: vec4f, normal: vec3f, axis: vec3f, viewDir: vec3f, light: f32) -> vec3f {
     let variation = data.x;
     let maturity = data.y;
     let exposure = select(data.z, 0.8, data.z < 0.0);
@@ -142,19 +147,69 @@ fn leafColor(uv: vec2f, data: vec4f, normal: vec3f, viewDir: vec3f, light: f32) 
     // Decouple the final hue from the date so red leaves can fall late.
     let scarlet = mix(vec3f(0.69, 0.075, 0.028), gold, fract(variation * 13.0));
     let pigment = mix(spring, mix(gold, scarlet, autumn * autumn), autumn);
-    let blade = pigment * (0.88 + 1.5 * pigmentNoise) + veins(uv) * vec3f(0.16, 0.13, 0.055);
+    var surface = normal;
+    var blade = pigment * (0.88 + 1.5 * pigmentNoise);
+    var thickness = 1.0;
+    var sheen = 1.0;
+    var glossPower = 12.0;
+
+    if (uniforms.leafMaterial > 0.5) {
+        // The same relief follows the hinge during opening and the moving
+        // blade during leaf fall. Mips gradually flatten subpixel veins.
+        let coords = (uv + vec2f(0.72, 0.33)) / 1.44;
+        let relief = textureSample(leafRelief, leafReliefSampler, coords).rgb;
+        let slope = (relief.rg * 255.0 - 128.0) / 127.0;
+        let across = normalize(cross(normal, axis));
+        let along = cross(across, normal);
+        let underside = dot(normal, viewDir) < 0.0;
+        let ridge = select(-0.27, 0.44, underside);
+        surface = normalize(normal + ridge * (across * slope.x + along * slope.y));
+
+        // The waxy upper cuticle reflects a narrower highlight. The paler
+        // underside reveals the rib network against thin, backlit tissue.
+        let rib = relief.b;
+        let tissue = noise(uv * 32.0 + variation * 7.0);
+        let fleck = noise(uv * 125.0 + variation);
+        let mottling = 0.84 + tissue * 0.23 + fleck * 0.09;
+        let undersideTint = select(vec3f(1), vec3f(1.21, 1.12, 1.43), underside);
+        blade *= mottling * undersideTint;
+        let ribTint = mix(vec3f(0.72, 0.79, 0.31), vec3f(0.91, 0.55, 0.18), autumn);
+        blade = mix(blade, ribTint, rib * select(0.49, 0.72, underside));
+        thickness = (1.21 - 0.37 * tissue) * (1.0 - rib * 0.76);
+        sheen = select(1.15, 0.38, underside) * (1.0 - rib * 0.66);
+        glossPower = mix(18.0, 44.0, tissue);
+    } else {
+        blade += veins(uv) * vec3f(0.16, 0.13, 0.055);
+    }
     let stem = (1.0 - smoothstep(0.010, 0.016, abs(uv.x))) * (1.0 - smoothstep(-0.04, 0.0, uv.y));
     let albedo = mix(blade, vec3f(0.50, 0.28, 0.08), stem);
 
-    let face = select(-normal, normal, dot(normal, viewDir) > 0.0);
+    let face = select(-surface, surface, dot(normal, viewDir) > 0.0);
     let incidence = dot(face, uniforms.solar);
     let ambient = vec3f(0.42, 0.46, 0.58) * (0.65 + 0.35 * exposure);
     let direct = vec3f(1.65, 1.46, 1.18) * max(0.0, incidence);
     let back = max(0.0, -incidence) * uniforms.style.y;
-    let transmission = vec3f(3.15, 2.25, 0.70) * back;
-    let glint = pow(max(0.0, dot(reflect(-uniforms.solar, face), viewDir)), 12.0);
-    let glossy = vec3f(0.054, 0.062, 0.064) * glint * max(0.0, incidence);
+    let transmission = vec3f(3.15, 2.25, 0.70) * back * thickness;
+    let glint = pow(max(0.0, dot(reflect(-uniforms.solar, face), viewDir)), glossPower);
+    let glossy = vec3f(0.054, 0.062, 0.064) * glint * sheen * max(0.0, incidence);
     return albedo * albedo * (ambient + light * (direct + transmission)) + glossy * light;
+}
+#endif
+
+#ifdef BUD
+fn budColor(uv: vec2f, normal: vec3f, viewDir: vec3f, light: f32, stage: f32) -> vec3f {
+    // The scales have a dark base, fine lengthwise grain and a lighter lip.
+    let grain = noise(uv * vec2f(44.0, 5.0));
+    let edge = smoothstep(0.91, 1.0, uv.y);
+    let base = mix(vec3f(0.20, 0.057, 0.023), vec3f(0.62, 0.22, 0.065), clamp(uv.y, 0.0, 1.0));
+    let shell = mix(base, vec3f(0.88, 0.59, 0.27), edge * 0.68);
+    let core = mix(vec3f(0.39, 0.12, 0.036), vec3f(0.68, 0.82, 0.20), stage);
+    let shoot = mix(vec3f(0.22, 0.07, 0.027), core, smoothstep(0.16, 0.61, -uv.y - 1.0));
+    let pigment = select(shell, shoot, uv.y < 0.0) * (0.83 + 0.34 * grain);
+    let incidence = max(0.0, dot(normal, uniforms.solar));
+    let glint = pow(max(0.0, dot(reflect(-uniforms.solar, normal), viewDir)), 22.0);
+    let diffuse = vec3f(0.39, 0.42, 0.48) + vec3f(1.52, 1.30, 0.95) * light * incidence;
+    return pigment * pigment * diffuse + vec3f(0.12, 0.08, 0.055) * glint * light * incidence;
 }
 #endif
 
@@ -169,13 +224,16 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
     let uv = fragmentInputs.surfaceUV;
     let light = sunlight(position, dot(normal, uniforms.solar));
     var color = vec3f(0);
+#ifdef BUD
+    color = budColor(uv, normal, normalize(uniforms.cameraPosition - position), light, fragmentInputs.organData.x);
+#endif
 #ifdef WOOD
     color = woodColor(position, uv, normal, light);
 #endif
 #ifdef LEAF
-    let data = fragmentInputs.leafData;
+    let data = fragmentInputs.organData;
     let viewDir = normalize(uniforms.cameraPosition - position);
-    color = leafColor(uv, data, normal, viewDir, light);
+    color = leafColor(uv, data, normal, fragmentInputs.bladeAxis, viewDir, light);
     if (uniforms.style.z > 0.5) {
         let heatmap = mix(vec3f(0.035, 0.28, 0.75), vec3f(1, 0.41, 0.065), max(0.0, data.z));
         fragmentOutputs.color = vec4f(select(heatmap, vec3f(0.6), data.z < 0.0), 1);

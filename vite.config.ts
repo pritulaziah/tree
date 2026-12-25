@@ -2,6 +2,9 @@ import { gzipSync } from "node:zlib";
 import { defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
 
+// Prebundle the leaf map loader so Vite does not reload a running WebGPU test.
+const textureDependencies = ["@babylonjs/core/Materials/Textures/rawTexture"];
+
 // Keep browser timing comparable across display scales and background tabs.
 const chromium = {
   enabled: true,
@@ -108,7 +111,10 @@ export default defineConfig({
     projects: [
       { test: { name: "unit", include: ["tests/**/*.test.ts"] } },
       {
-        optimizeDeps: { entries: ["tests/*.browser.ts"] },
+        optimizeDeps: {
+          include: textureDependencies,
+          entries: ["tests/*.browser.ts"],
+        },
         test: {
           name: "browser",
           include: ["tests/**/*.browser.ts"],
@@ -119,7 +125,10 @@ export default defineConfig({
         },
       },
       {
-        optimizeDeps: { entries: ["tests/reference.browser.ts"] },
+        optimizeDeps: {
+          include: textureDependencies,
+          entries: ["tests/reference.browser.ts"],
+        },
         test: {
           name: "reference",
           include: ["tests/reference.browser.ts"],

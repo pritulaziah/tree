@@ -25,6 +25,7 @@ export const defaults = {
   // Appearance and diagnostics do not affect growth.
   bark: 0.8,
   translucency: 0.65,
+  leafMaterial: true,
   skeleton: false,
   buds: false,
   attractors: false,

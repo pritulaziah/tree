@@ -14,7 +14,14 @@ test("count engine startup, shadows and transient resources once per device", as
 
   try {
     expect(memory.snapshot().bytes["Render targets"]).toBeGreaterThan(0);
-    sceneMaterials(scene);
+    const { materials } = sceneMaterials(scene);
+    const leafMap = materials.leaf
+      .getActiveTextures()
+      .find((map) => map.name === "Maple leaf relief");
+    expect(leafMap?.getSize().width).toBe(512);
+    expect(sceneMaterials(scene).materials.leaf.getActiveTextures()).toContain(
+      leafMap,
+    );
     await scene.whenReadyAsync();
     expect(memory.snapshot().bytes.Shadows).toBe(24 * MiB);
 

@@ -221,11 +221,17 @@ test("joins consecutive rings", async () => {
   expect(leaves.isEnabled()).toBe(false);
   const casters = scene.customRenderTargets[0].renderList!;
   expect(casters).toContain(leaves);
-  expect(casters.filter((mesh) => mesh.isEnabled())).toEqual([trunk]);
+  const buds = scene.getMeshByName("Buds") as Mesh;
+  expect(buds.thinInstanceCount).toBeGreaterThan(0);
+  expect(casters.filter((mesh) => mesh.isEnabled())).toEqual([trunk, buds]);
   controller.previewSeason(0.625);
   drawTree(controller.state);
   expect(leaves.isEnabled()).toBe(true);
-  expect(casters.filter((mesh) => mesh.isEnabled())).toEqual([trunk, leaves]);
+  expect(casters.filter((mesh) => mesh.isEnabled())).toEqual([
+    trunk,
+    leaves,
+    buds,
+  ]);
   expect(controller.state.tree.tick).toBe(age);
   scene.getEngine().dispose();
 });
@@ -504,5 +510,67 @@ test("the rendered blade has the area used for light collection", async () => {
     }
   } finally {
     scene.getEngine().dispose();
+  }
+});
+
+test("bud scales follow live sites, opposite directions and seasonal previews", async () => {
+  const scene = await openScene(document.createElement("canvas"));
+  const engine = scene.getEngine() as WebGPUEngine;
+  const controller = new Controller(new Fields(engine), defaults);
+  try {
+    const draw = createTreeView(scene);
+    const buds = scene.getMeshByName("Buds") as Mesh;
+    controller.send({ type: "Pause" });
+    const { tree } = controller.state;
+    for (const side of [-1, 1]) {
+      tree.buds.push({
+        ...tree.buds[0],
+        id: tree.buds.length + 1,
+        credit: 0,
+        state: "Dormant",
+        lateral: true,
+        axis: new Vector3(side, 1, 0).normalize(),
+      });
+    }
+    const original = JSON.stringify(tree);
+
+    function preview(phase: number) {
+      controller.previewSeason(phase);
+      draw(controller.state);
+      return buds.thinInstanceGetWorldMatrices();
+    }
+
+    const winter = preview(0.9);
+    expect(winter).toHaveLength(3);
+    expect(winter[1].getTranslation().x).toBeLessThan(0);
+    expect(winter[2].getTranslation().x).toBeGreaterThan(0);
+    const forward = new Vector3(0, 0, 1);
+    const lengths = winter.map((m, i) => {
+      const axis = Vector3.TransformNormal(forward, m);
+      expect(
+        Vector3.Dot(axis.clone().normalize(), tree.buds[i].axis),
+      ).toBeCloseTo(1);
+      return axis.length();
+    });
+
+    const spring = preview(0.08);
+    expect(
+      Vector3.TransformNormal(forward, spring[0]).length(),
+    ).toBeGreaterThan(lengths[0]);
+    expect(spring[1].asArray()).toEqual(winter[1].asArray());
+    expect(preview(0.9)[0].asArray()).toEqual(winter[0].asArray());
+    expect(JSON.stringify(tree)).toBe(original);
+
+    tree.buds[0].state = "Spent";
+    tree.buds[1].state = "Dead";
+    tree.tick++;
+    expect(preview(0.9)).toHaveLength(1);
+    tree.buds[2].state = "Dead";
+    tree.tick++;
+    preview(0.9);
+    expect(buds.isEnabled()).toBe(false);
+  } finally {
+    controller.fields.dispose();
+    engine.dispose();
   }
 });

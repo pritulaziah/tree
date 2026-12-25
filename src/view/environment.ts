@@ -40,6 +40,8 @@ export function createEnvironment(
       +settings.exposure,
     );
 
+    materials.leaf.setFloat("leafMaterial", Number(settings.leafMaterial));
+
     let height = 0.14;
     let spread = 0;
     for (const segment of state.tree.segments) {

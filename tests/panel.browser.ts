@@ -179,6 +179,14 @@ test("Fluent controls reflect accepted settings and preserve the last valid dist
     await expect.poll(() => controller.state.settings.kill).toBe(0.31);
     expect(kill.valueAsNumber).toBe(0.31);
 
+    await open("Appearance");
+    const material = document.querySelector<HTMLInputElement>(
+      "input[name=leafMaterial]",
+    )!;
+    expect(material.checked).toBe(true);
+    material.click();
+    expect(controller.state.settings.leafMaterial).toBe(false);
+
     await open("Layers");
     expect(document.querySelector(".parameters")!.textContent).not.toContain(
       "Statistics",

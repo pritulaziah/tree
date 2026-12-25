@@ -46,8 +46,8 @@ Follow a single growth step through the application.
 
 ## Render the maple
 
-The visible tree and its shadow pass share the same wood mesh and leaf
-instances. [Projection](src/view/projection.wgsl) maps the tree to a
+The visible tree and its shadow pass share wood, leaf and bud geometry.
+[Projection](src/view/projection.wgsl) maps the tree to a
 2048 × 2048 R16F texture. Reverse depth puts the nearest caster at the
 largest depth. Zero means open sky, even when the ground projects past
 the back of the light volume. Keep this pass independent of exposure
@@ -59,6 +59,19 @@ exposure and release phase. Fold the two blade halves around their shared
 midrib so opening preserves the area paid for by the model. The renderer
 uses seasonal time for leaf fall. Pausing or scrubbing the timeline must
 reproduce the same pose without changing tree state.
+
+[Leaf relief](src/view/leafTexture.ts) builds one 512 × 512 RGBA8 map
+per scene. Red and green encode the vein slopes and blue stores vein
+density. Keep the five main veins aligned with the blade coordinates.
+The mip chain costs about 1.33 MiB. Both appearance modes keep the map
+resident so switching materials only changes a shader uniform.
+
+[Bud instances](src/view/buds.ts) follow living sites on the interpolated
+wood. Active buds swell in early spring according to their funding. Dormant
+scales stay closed and spent or dead sites stop rendering. Older lateral
+buds may be covered by thickening bark. The opening stage drives the same
+vertex motion for color and depth. These visual cues never spend credit
+or change the biological state.
 
 [Materials](src/view/materials.ts) imports two local 1024 × 1024
 WebP textures for the bark. Vite emits them as separate assets outside

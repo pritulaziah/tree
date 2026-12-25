@@ -50,7 +50,12 @@ type a value and press Enter.
 - Use **Pause** to inspect the tree. Drag the timeline or select a season
   to preview the current tree at that time of year. **Resume** returns
   to the season where you paused. A preview leaves growth and age unchanged.
-- Open **Parameters → Layers** to see buds, attraction points and growth vectors.
+- Under **Parameters → Appearance**, toggle **Detailed leaf material** to
+  compare raised veins, surface sheen and backlighting on the same leaves.
+- Zoom in on a shoot tip in winter to see the closed bud scales. Preview
+  early spring to see the scales on active buds open around the green tip.
+- **Parameters → Layers → Buds** adds diagnostic markers over the model.
+  The same section includes attraction points and growth vectors.
 - Press **H** outside an input to hide or restore the simulation controls.
 - Press **Esc** outside an input to close Parameters.
 

@@ -299,6 +299,7 @@ function Parameters({ controller, camera, settings }: ParameterPanelProps) {
       </Group>
       <Group title="Appearance">
         {range("bark", "Bark relief", "Adjust the apparent depth of the bark.")}
+        {toggle("leafMaterial", "Detailed leaf material")}
         {range(
           "translucency",
           "Leaf translucency",
