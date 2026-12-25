@@ -2,6 +2,42 @@ import { Vector3, variation, living, type Tree, type Attractor } from "./model";
 import type { Settings } from "./maple";
 import { TICKS_PER_YEAR } from "./time";
 
+// Distance to the finite axis, including both end caps.
+export function distanceToWoodSquared(
+  point: Vector3,
+  start: Vector3,
+  end: Vector3,
+) {
+  const axis = end.subtract(start);
+  const offset = point.subtract(start);
+  const t = Math.max(
+    0,
+    Math.min(
+      1,
+      Vector3.Dot(offset, axis) / Math.max(1e-16, axis.lengthSquared()),
+    ),
+  );
+  return offset.subtractInPlace(axis.scaleInPlace(t)).lengthSquared();
+}
+
+// Siblings can touch at their collar. Check the nearer end of the shared
+// run against the entire other segment, even when the shoots differ in length.
+export function siblingsOverlap(
+  base: Vector3,
+  a: Vector3,
+  b: Vector3,
+  clearance: number,
+) {
+  const first = a.subtract(base),
+    second = b.subtract(base);
+  const shorter =
+    first.lengthSquared() <= second.lengthSquared() ? first : second;
+  const longer = shorter === first ? b : a;
+  const reach = Math.min(shorter.length(), 4 * clearance);
+  const test = base.add(shorter.normalize().scale(reach));
+  return distanceToWoodSquared(test, base, longer) < clearance ** 2;
+}
+
 export function refill(tree: Tree, settings: Settings): Attractor[] {
   if (!settings.density) {
     return [];

@@ -11,6 +11,7 @@ import {
   type Segment,
 } from "./model";
 import { rad, type Settings } from "./maple";
+import { siblingsOverlap } from "./space";
 import { TICKS_PER_YEAR } from "./time";
 import type { Summary } from "./gpu/steering";
 import {
@@ -44,6 +45,14 @@ function intersectsWood(segments: Segment[], parent: Segment, tip: Vector3) {
       continue;
     }
 
+    const clearance = neighbor.radius + TWIG_RADIUS;
+    if (neighbor.parentId === parent.id) {
+      if (siblingsOverlap(parent.tip, tip, neighbor.tip, clearance)) {
+        return true;
+      }
+      continue;
+    }
+
     const start = segmentBase(segments, neighbor);
     const branch = neighbor.tip.subtract(start);
     const offset = parent.tip.subtract(start);
@@ -71,17 +80,12 @@ function intersectsWood(segments: Segment[], parent: Segment, tip: Vector3) {
       (alongBranch * alignment - shootProjection) / shootLengthSquared,
     );
 
-    // Siblings share a base by construction. Test the new tip instead.
-    if (neighbor.parentId === parent.id) {
-      alongShoot = 1;
-    }
-
     if (
       offset
         .add(shoot.scale(alongShoot))
         .subtract(branch.scale(alongBranch))
         .lengthSquared() <
-      (neighbor.radius + 0.004) ** 2
+      clearance ** 2
     ) {
       return true;
     }

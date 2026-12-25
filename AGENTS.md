@@ -36,7 +36,7 @@ Vitest runs unit tests and uses Playwright for Chromium checks. See
 │   ├── model.ts          # Tree identities and validation
 │   ├── maple.ts          # Species and simulation defaults
 │   ├── phenology.ts      # Seasonal light, growth rates and leaf opening
-│   ├── space.ts          # Attraction points
+│   ├── space.ts          # Wood clearance and attraction points
 │   ├── gpu/              # Buffer management, dispatch and compute kernels
 │   ├── growth.ts         # Energy allocation and topology
 │   ├── view/             # Geometry, materials, sky and debug layers
