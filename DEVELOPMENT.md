@@ -41,11 +41,22 @@ available and the window visible during performance measurements.
 
 | Command | What it checks |
 | --- | --- |
+| `npm run lint` | Oxlint checks for TypeScript, TSX and the Vite config |
+| `npm run format:check` | Prettier formatting without modifying files |
 | `npm test` | Model, growth and controller unit tests |
 | `npm run browser` | WebGPU, playback, rendering and Inspector |
 | `npm run reference` | Camera views, repeated resets and overload |
 | `npm run reference:timing` | Three five-minute runs and speed samples |
 | `npm run build` | TypeScript checks and production output in `dist/` |
+
+Use braces for every branch and loop, including single statements.
+Run `npm run lint:fix` to apply safe Oxlint fixes and format the result.
+Nested statements may need another pass.
+
+Run `npm run format` to apply Prettier to TypeScript, TSX, CSS, HTML and
+JSON. The CLI respects [.gitignore](.gitignore) and
+[.prettierignore](.prettierignore). Markdown, WGSL and the npm lockfile
+stay unchanged.
 
 For a camera change, run the scene tests and inspect the live view.
 

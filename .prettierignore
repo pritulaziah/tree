@@ -1,0 +1,8 @@
+# npm maintains the lockfile.
+package-lock.json
+
+# Keep compact tables and manual wrapping in the specifications and guides.
+*.md
+
+# Prettier has no built-in WGSL parser.
+*.wgsl
