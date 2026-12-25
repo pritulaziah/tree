@@ -31,6 +31,7 @@ Vitest runs unit tests and uses Playwright for Chromium checks. See
 │   ├── main.ts           # Application and device lifecycle
 │   ├── scene.ts          # WebGPU startup and orbit camera
 │   ├── controller.ts     # Clock, commands and publication of snapshots
+│   ├── time.ts           # Fixed tick duration and ticks per model year
 │   ├── model.ts          # Tree identities and validation
 │   ├── maple.ts          # Species and simulation defaults
 │   ├── sun.ts            # Shared biological and visual sun
@@ -39,6 +40,7 @@ Vitest runs unit tests and uses Playwright for Chromium checks. See
 │   ├── growth.ts         # Energy allocation and topology
 │   ├── view/             # Geometry, materials, sky and debug layers
 │   ├── inspector.tsx     # Simulation pane
+│   ├── inspector.css     # Styles for the Inspector shadow root
 │   └── metrics.ts        # Frame and simulation measurements
 ├── tests/                # Unit, browser and reference scenarios
 ├── reports/              # Recorded validation results
@@ -52,12 +54,16 @@ Vitest runs unit tests and uses Playwright for Chromium checks. See
 - Run unit and browser tests with `npm test` and `npm run browser`.
 - Run visual and reset checks with `npm run reference`.
 - Measure throughput with `npm run reference:timing`.
-- Check formatting with `npx prettier --check src/controller.ts`. Replace
-  the path with the changed files. Use `--write` to apply formatting.
-  The project has no separate lint script.
+- Run `npm run lint` to check TypeScript and `npm run lint:fix` to apply
+  safe fixes and format the result.
+- Check formatting with `npm run format:check`. Run `npm run format` to
+  apply the repository's Prettier configuration.
 
 ## Contribution Instructions
 
+- Use Conventional Commits for every commit. Write a short imperative
+  subject in English, for example `fix(camera): center the initial view`.
+  Use a scope when it clarifies the change. Keep unrelated changes separate.
 - Follow the [specification index](.sdd/README.md). For a new feature,
   agree on behavior and acceptance checks before planning implementation.
 - Update the relevant unit and browser tests when changing behavior.
@@ -83,6 +89,20 @@ controller. Draw only committed revisions and discard stale readbacks
 after a reset.
 
 ### Code Quality
+
+Leave a blank line after the last import, including before an export.
+
+Separate functions and distinct calculation steps with blank lines. Name
+quantities by their meaning and include units where useful. Use English
+comments to explain coordinate conventions, tuning choices and state
+transitions that are hard to infer from the code.
+
+Indent WGSL with four spaces. Keep shared compute declarations in
+`src/gpu/common.wgsl`. When changing `GrowthParams`, update the matching
+16-byte rows in `Fields.dispatch` in `src/gpu/fields.ts`.
+
+Always use braces for `if`, `else` and loop bodies, even for a single
+statement or an early return.
 
 Keep organ IDs stable within a run. Reserve zero for absent references.
 Match buffer packing and WGSL bindings on both sides of every dispatch.
