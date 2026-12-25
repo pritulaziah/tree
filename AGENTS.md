@@ -7,6 +7,7 @@
 - [Project Structure](#project-structure)
 - [Build And Test Commands](#build-and-test-commands)
 - [Contribution Instructions](#contribution-instructions)
+- [Mathematical Invariants](#mathematical-invariants)
 - [Code Guidelines](#code-guidelines)
 
 ## Project Overview
@@ -27,7 +28,6 @@ Vitest runs unit tests and uses Playwright for Chromium checks. See
 
 ```text
 .
-├── .sdd/                 # Specifications, decisions, research and plans
 ├── src/
 │   ├── main.ts           # Application and device lifecycle
 │   ├── scene.ts          # WebGPU startup and orbit camera
@@ -72,14 +72,36 @@ Vitest runs unit tests and uses Playwright for Chromium checks. See
 - Use Conventional Commits for every commit. Write a short imperative
   subject in English, for example `fix(camera): center the initial view`.
   Use a scope when it clarifies the change. Keep unrelated changes separate.
-- Follow the [specification index](.sdd/README.md). For a new feature,
-  agree on behavior and acceptance checks before planning implementation.
+- Define the behavior and regression check before changing the model.
 - Update the relevant unit and browser tests when changing behavior.
 - Check formatting on touched files. Run the build and test suites for
   code changes. Report skipped checks and their reasons.
 - Update affected documentation and keep this structure current. Record
   reusable conventions from refactors under the relevant guideline.
 - Verify the change against the guidelines below before handing it off.
+
+## Mathematical Invariants
+
+- Replay the same seed and commands at the same biological ticks. Camera,
+  debug layers, previews, frame rate and speed must leave the model unchanged.
+- Keep positions finite, directions normalized, IDs stable and parents before
+  children. Existing wood never moves or shrinks. Radius cannot increase
+  from parent to child. Test trunk and branches through multiple winters.
+- Balance photosynthesis, maintenance, reserve, tissue costs and shoot credit.
+  Include storage overflow and partial funding. A new segment spends one
+  credit once. Winter freezes growth and light income.
+- Sample light for dormant buds independently of their right to claim space.
+  Keep attraction points clear of whole stems. At most one developing lateral
+  per axis receives new funding on a tick, including after shade recovery.
+- Keep opposite buds paired and transport their orientation along bends.
+  Apply the selected branch angle to new shoots and bound steering turns.
+  Test collisions beyond shared collars and bound futile retries.
+- Match displayed blade area to open area. Use the same attachment and
+  visibility rules for the canopy, shadow and leaf counter.
+- Reject out-of-range settings before publication. Exercise boundary values,
+  zero light, no attractors, multiple seeds and mature crowns. Check trends
+  and conservation with independent fixtures instead of hard-coded shapes.
+  For broad model changes include a 60-year run and report verification gaps.
 
 ## Code Guidelines
 
@@ -135,5 +157,5 @@ the compute probe, panel and local Inspector when updating Babylon.js packages.
 
 Write project documentation in English. Keep user-facing controls in
 [README.md](README.md) and contributor workflows in
-[DEVELOPMENT.md](DEVELOPMENT.md). Track immediate issues in
-[TODO.md](TODO.md) and larger ideas in [.sdd/backlog.md](.sdd/backlog.md).
+[DEVELOPMENT.md](DEVELOPMENT.md). Track tasks and future ideas in the
+[README checklist](README.md#todo).

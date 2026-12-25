@@ -28,8 +28,8 @@ Follow a single growth step through the application.
    [Transmission](src/gpu/transmission.wgsl) scans the canopy from top
    to bottom. [Exposure](src/gpu/exposure.wgsl) applies seasonal light
    and compares adjacent cells to find brighter openings.
-   Check the [compute contract](.sdd/specs/006-gpu-compute.md) when
-   changing a buffer layout.
+   Keep [shared WGSL declarations](src/gpu/common.wgsl) aligned with
+   the CPU buffer layout.
 3. [Growth](src/growth.ts) allocates resources and updates the tree.
    [Phenology](src/phenology.ts) defines seasonal light, growth rates and the
    opening schedule for each leaf. Growth uses the destination tick.
@@ -109,8 +109,7 @@ Check the framing of the trunk and tips. After dragging the camera, reset
 the tree and confirm the view stays where you left it.
 
 For performance work, allow about 16 minutes for the timing suite. Record
-the adapter, browser, viewport and seed alongside measurements. Follow the
-[measurement protocol](.sdd/specs/011-performance.md) and compare results
+the adapter, browser, viewport and seed alongside measurements. Compare results
 with [the recorded runs](reports/maple.md).
 
 ## Deploy to GitHub Pages
@@ -125,8 +124,6 @@ lets the site work from the repository subpath and from a custom domain.
 
 ## Prepare a change
 
-Start with the relevant [specification](.sdd/README.md). For a new
-behavior, define what an observer should see and how to test it. Keep the
-acceptance check, implementation and documentation in sync. Use
-[TODO.md](TODO.md) for actionable work and the [backlog](.sdd/backlog.md)
-for ideas that need design decisions.
+Describe the intended change and add a regression check for the behavior.
+Follow the [mathematical invariants](AGENTS.md#mathematical-invariants).
+Keep outstanding work in the [README checklist](README.md#todo).

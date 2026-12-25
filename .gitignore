@@ -5,3 +5,4 @@ playwright-report
 .vite
 __screenshots__
 *.log
+.sdd/

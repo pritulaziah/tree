@@ -83,13 +83,48 @@ Changing light availability leaves the scene bright enough to inspect.
 ## Documentation
 
 - [Development](DEVELOPMENT.md) covers setup, builds and tests.
-- [Growth model and research](.sdd/research/tree-growth-algorithms.md)
-  explains the choice of algorithms and links to the original papers.
-- [Specifications](.sdd/README.md) describe the model and GPU pipeline.
 - [Growth checks](reports/growth.md) cover stem taper, branching and apical dominance.
 - [Earlier validation report](reports/maple.md) records historical performance.
-- [Current tasks](TODO.md) and [future ideas](.sdd/backlog.md) track work.
 - [Agent instructions](AGENTS.md) describe the repository workflow.
+
+## TODO
+
+### Simulation and rendering
+
+- [ ] Keep the last valid seed visible on invalid input. Check blank, fractional,
+  negative and out-of-range values and both unsigned 32-bit endpoints.
+- [ ] Compare crown width, height of the first limb and lateral growth across
+  seeds at low and high canopy absorption.
+- [ ] Check how internode length and leaf area affect trunk support. Calibrate
+  the slowdown in mature trees and the loss of persistently shaded shoots.
+- [ ] Review forks and leaf attachments up close. Save reproducible camera
+  positions for gaps or intersections.
+- [ ] Soften ground shadows and check summer and autumn leaf silhouettes.
+- [ ] Explore how branch weight affects bending.
+- [x] Show sampled exposure independently of leaf area and income.
+
+### Performance
+
+- [ ] Compare CPU growth, GPU compute and readback at 1× and 4× on the same
+  full summer crown. Consider a Worker if CPU work is a bottleneck.
+- [ ] Profile dense attractor scans as the crown grows. Compare spatial
+  indexing if the scan becomes a bottleneck.
+- [x] Enforce the startup budget, keep Parameters lazy and exclude Inspector
+  from production.
+
+### Future ideas
+
+- [ ] Choose species before starting a run. Keep maple as the reference and
+  explore oak, birch, willow, pine and spruce. Group bud arrangement, habit,
+  dominance, light response, bark, leaves and geometry by species. Consider
+  editable presets once two species work with the same clock.
+- [ ] Explore optional sunrise and sunset independent of growth speed.
+- [ ] Add a cinematic orbit and a camera that follows a picked branch or bud.
+  Handle lost selections on reset.
+- [ ] Explain a selected bud's light, growth credit and limiting factor.
+- [ ] Explore pruning, leader removal and light barriers in a gardening mode.
+
+Climate, detailed roots and ecosystems have no scheduled release.
 
 ## License
 
