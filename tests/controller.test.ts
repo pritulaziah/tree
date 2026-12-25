@@ -170,3 +170,61 @@ test("preview keeps elapsed fractions and biological time intact", () => {
   controller.send({ type: "Speed", value: 100 });
   expect(controller.state.settings.speed).toBe(2);
 });
+
+test.each([
+  { seed: -1 },
+  { seed: 1.5 },
+  { seed: 4294967296 },
+  { rate: -1 },
+  { rate: 3.01 },
+  { angle: 9 },
+  { angle: 86 },
+  { length: 0 },
+  { length: 0.401 },
+  { dominance: 2 },
+  { light: Infinity },
+  { up: -1 },
+  { radius: 2.1 },
+  { kill: 0 },
+  { kill: 0.2, radius: 0.2 },
+  { density: -1 },
+  { density: 3.1 },
+  { intensity: NaN },
+  { absorption: 2.01 },
+  { bark: 2 },
+  { translucency: -0.01 },
+  { glow: 1.1 },
+  { speed: 1.5 },
+])("invalid settings are rejected atomically %o", (values) => {
+  const c = new Controller({} as any, defaults);
+  const previous = c.state.settings;
+  c.send({ type: "Edit", values: { shade: false, ...values } });
+  expect(c.state.settings).toBe(previous);
+  expect(c.history).toEqual([]);
+  expect(() => new Controller({} as any, { ...defaults, ...values })).toThrow(
+    RangeError,
+  );
+});
+
+test.each([0, 4294967295])(
+  "unsigned seed %i and limit values survive reset",
+  (seed) => {
+    const c = new Controller({} as any, defaults);
+    c.send({
+      type: "Edit",
+      values: {
+        seed,
+        rate: 0,
+        angle: 85,
+        length: 0.03,
+        radius: 0.02,
+        kill: 0.01,
+        density: 3,
+        intensity: 2,
+      },
+    });
+    c.send({ type: "Reset" });
+    expect(c.state.tree.seed).toBe(seed);
+    expect(c.state.settings.rate).toBe(0);
+  },
+);

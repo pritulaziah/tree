@@ -1,3 +1,5 @@
+import { PLAYBACK_SPEEDS } from "./time";
+
 export const defaults = {
   seed: 42891,
   speed: 1,
@@ -34,3 +36,57 @@ export const defaults = {
 export type Settings = typeof defaults;
 
 export const rad = Math.PI / 180;
+
+type RangeSetting = Exclude<
+  {
+    [K in keyof Settings]: Settings[K] extends number ? K : never;
+  }[keyof Settings],
+  "speed" | "seed"
+>;
+
+// The editor and the simulation accept the same units and inclusive bounds.
+export const ranges = {
+  rate: [0, 3],
+  angle: [10, 85],
+  length: [0.03, 0.4],
+  dominance: [0, 1],
+  light: [0, 2],
+  up: [0, 2],
+  radius: [0.02, 2],
+  kill: [0.01, 1],
+  density: [0, 3],
+  intensity: [0, 2],
+  absorption: [0, 2],
+  bark: [0, 1],
+  translucency: [0, 1],
+  glow: [0, 1],
+} as const satisfies Record<RangeSetting, readonly [number, number]>;
+
+export function validSeed(seed: number) {
+  return Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff;
+}
+
+export function validSettings(settings: Settings) {
+  if (
+    !validSeed(settings.seed) ||
+    !PLAYBACK_SPEEDS.some((speed) => speed === settings.speed) ||
+    settings.kill >= settings.radius
+  ) {
+    return false;
+  }
+
+  for (const key of Object.keys(defaults) as (keyof Settings)[]) {
+    const value = settings[key];
+    if (typeof value !== typeof defaults[key]) {
+      return false;
+    }
+    if (key === "speed" || key === "seed" || typeof value === "boolean") {
+      continue;
+    }
+    const [min, max] = ranges[key as RangeSetting];
+    if (!Number.isFinite(value) || value < min || value > max) {
+      return false;
+    }
+  }
+  return Object.keys(settings).every((key) => Object.hasOwn(defaults, key));
+}

@@ -1,4 +1,4 @@
-import type { Settings } from "./maple";
+import { validSettings, type Settings } from "./maple";
 import { initialTree, type Tree } from "./model";
 import { refill, woodClearance } from "./space";
 import { grow } from "./growth";
@@ -6,7 +6,6 @@ import { sample, type DisplayFields } from "./gpu/steering";
 import type { Fields } from "./gpu/fields";
 import {
   PLAYBACK_TICK_MS,
-  PLAYBACK_SPEEDS,
   seasonIndex,
   TICKS_PER_YEAR,
   yearPhase,
@@ -50,6 +49,9 @@ export class Controller {
     readonly fields: Fields,
     settings: Settings,
   ) {
+    if (!validSettings(settings)) {
+      throw new RangeError("Invalid simulation settings");
+    }
     const tree = initialTree(settings.seed, 1);
     this.state = {
       previous: tree,
@@ -208,17 +210,7 @@ export class Controller {
       ...(command.type === "Edit" ? command.values : { speed: command.value }),
     };
 
-    if (
-      !PLAYBACK_SPEEDS.some((speed) => speed === next.speed) ||
-      !(next.kill > 0 && next.radius > next.kill) ||
-      next.absorption < 0 ||
-      next.absorption > 2 ||
-      next.intensity < 0 ||
-      next.intensity > 2 ||
-      Object.values(next).some(
-        (value) => typeof value === "number" && !Number.isFinite(value),
-      )
-    ) {
+    if (!validSettings(next)) {
       return false;
     }
 

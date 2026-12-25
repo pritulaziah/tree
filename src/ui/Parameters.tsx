@@ -14,7 +14,7 @@ import {
 } from "@fluentui/react-components";
 import { Info16Regular } from "@fluentui/react-icons";
 import type { Controller } from "../controller";
-import type { Settings } from "../maple";
+import { ranges, validSeed as isValidSeed, type Settings } from "../maple";
 import type { CameraControls, CameraMode } from "../view/camera";
 
 type Key<T> = {
@@ -121,11 +121,7 @@ function Parameters({ controller, camera, settings }: ParameterPanelProps) {
   // Changing the seed only affects the next reset.
   const [seed, setSeed] = useState(String(settings.seed));
   const seedNumber = Number(seed);
-  const validSeed =
-    seed.trim() !== "" &&
-    Number.isInteger(seedNumber) &&
-    seedNumber >= 0 &&
-    seedNumber <= 4294967295;
+  const validSeed = seed.trim() !== "" && isValidSeed(seedNumber);
 
   function edit(values: Partial<Settings>) {
     const before = controller.state.settings;
@@ -134,13 +130,12 @@ function Parameters({ controller, camera, settings }: ParameterPanelProps) {
   }
 
   function range(
-    name: Key<number>,
+    name: keyof typeof ranges,
     label: string,
-    min: number,
-    max: number,
     hint: string,
     step = 0.01,
   ) {
+    const [min, max] = ranges[name];
     return (
       <Parameter
         key={name}
@@ -237,30 +232,22 @@ function Parameters({ controller, camera, settings }: ParameterPanelProps) {
         {range(
           "rate",
           "Growth rate",
-          0,
-          3,
           "Scale the rate at which buds build up growth credit.",
         )}
         {range(
           "angle",
           "Branch angle (°)",
-          10,
-          85,
           "Set the departure angle for unopened buds. A blocked shoot may turn to find room.",
           1,
         )}
         {range(
           "length",
           "Internode (m)",
-          0.03,
-          0.4,
           "Set the base length of a new stem segment.",
         )}
         {range(
           "dominance",
           "Apical dominance",
-          0,
-          1,
           "Higher values favor the leading tip over nearby lateral buds.",
         )}
       </Group>
@@ -268,15 +255,11 @@ function Parameters({ controller, camera, settings }: ParameterPanelProps) {
         {range(
           "light",
           "Phototropism",
-          0,
-          2,
           "Steer new growth toward available light.",
         )}
         {range(
           "up",
           "Upward bias",
-          0,
-          2,
           "Favor upward growth even when light comes from the side.",
         )}
       </Group>
@@ -284,22 +267,16 @@ function Parameters({ controller, camera, settings }: ParameterPanelProps) {
         {range(
           "radius",
           "Attraction radius (m)",
-          0.02,
-          2,
           "Buds compete for points within this radius. Keep it above the kill distance.",
         )}
         {range(
           "kill",
           "Kill distance (m)",
-          0.01,
-          1,
           "Remove attraction points reached by growing shoots. Keep this below the attraction radius.",
         )}
         {range(
           "density",
           "Density",
-          0,
-          3,
           "Scale the number of attraction points in open space.",
         )}
       </Group>
@@ -311,35 +288,23 @@ function Parameters({ controller, camera, settings }: ParameterPanelProps) {
         {range(
           "intensity",
           "Light intensity",
-          0,
-          2,
           "Scale the seasonal light available to the tree. Zero stops photosynthesis.",
         )}
         {toggle("shade", "Self-shading")}
         {range(
           "absorption",
           "Light absorption",
-          0,
-          2,
           "With self-shading enabled, higher values let less light through the canopy.",
         )}
       </Group>
       <Group title="Appearance">
-        {range(
-          "bark",
-          "Bark relief",
-          0,
-          1,
-          "Adjust the apparent depth of the bark.",
-        )}
+        {range("bark", "Bark relief", "Adjust the apparent depth of the bark.")}
         {range(
           "translucency",
           "Leaf translucency",
-          0,
-          1,
           "Adjust light visible through backlit leaves.",
         )}
-        {range("glow", "Sky glow", 0, 1, "Adjust the glow around the sun.")}
+        {range("glow", "Sky glow", "Adjust the glow around the sun.")}
       </Group>
       <Group title="Layers">
         <div className="layer-switches">
