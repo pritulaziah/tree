@@ -8,11 +8,11 @@ Tag every submission with run ID, input tick, revision and live counts. Keep CPU
 
 | Pass | Reads | Writes |
 | --- | --- | --- |
-| Packing | Living bud positions and leaf records | Stable dense samples and integer cell totals |
-| Density | Cell totals, open area | One density value per cell |
-| Exposure | Density grid and sun | Leaf income, bud exposure and combined light response |
+| Packing | Living bud positions and leaves with positive open area | Stable dense samples and integer cell totals |
+| Transmission | Cell totals, absorption | One top-down scan per X/Z column, storing transmission before adding each cell |
+| Exposure | Transmission grid and seasonal light | Leaf income, bud exposure and local gradient |
 | Ownership | Attractors and living bud positions | One owner or zero per attractor |
-| Reduction | Owner IDs and leaf attachments | Per-bud free direction and per-segment income |
+| Reduction | Owner IDs and leaf attachments | Per-bud free direction and per-segment income and exposure |
 | Direction | Exposure, free direction, axis and weights | Proposed axis and demand per bud |
 
 Use a separate dispatch where a pass consumes all workgroups from a previous pass. Scan dense records in stable ID order for each owner. Use integer atomic sums for cell areas. Prefer one writer per output and a fixed reduction order. Avoid races on shared floating-point accumulators. Guard padded invocations and handle empty ranges.

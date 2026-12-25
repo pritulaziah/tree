@@ -4,20 +4,26 @@ Run these checks after implementation. This document records expected behavior. 
 
 | ID | Requirement | Experiment and passing observation |
 | --- | --- | --- |
-| T01 | FR-01, FR-02 | Record the reference run at 0, 15, 45, 90, 180, 240 and 300 s. Verify opposite pairs, successive branching, increasing basal radius and a mature maple silhouette. At tick zero no mature topology exists. |
-| T02 | FR-03 | From identical seeded starts, place a static sun at 90° and 270° azimuth with 35° elevation. Compare mean horizontal displacement of new tips after 600 ticks. Expect eastward and westward bias respectively across seeds 41, 42 and 43. |
-| T03 | FR-03 | Compare equal shoots with and without an intervening canopy. The shaded shoot receives less direct exposure. Disabling self-shading removes the occlusion difference. |
-| T04 | FR-03 | At constant sun, compare dominance 0 and 1 with identical branching opportunities. Higher dominance reduces allocation to lateral buds while a leader is active. Total allocations never exceed available funds. |
+| T01 | FR-01, FR-02 | At 4×, record the reference run at 0, 15, 45, 90, 180, 240 and 300 s. Verify opposite pairs, successive branching, increasing basal radius and a mature maple silhouette. At tick zero no mature topology exists. |
+| T02 | FR-03 | Mirror an offset canopy over a bud. The proposed direction turns toward the brighter side in both cases. Uniform light yields no lateral bias. |
+| T03 | FR-03 | Compare equal shoots with and without an intervening canopy. The shaded shoot receives less exposure. Disabling self-shading removes the occlusion difference. |
+| T04 | FR-03 | At constant light, compare dominance 0 and 1 with identical branching opportunities. Higher dominance reduces allocation to lateral buds while a leader is active. Total allocations never exceed available funds. |
 | T05 | FR-04, FR-07 | Pause and orbit for 10 s. Tick and biology stay fixed. In controller tests, Step increments exactly once. Advance to model year 20 from tick zero stops paused at tick 1,500. |
 | T06 | FR-07 | Replay matching commands at 30 and 60 display FPS and via forward simulation on one device. Compare birth ticks, parent IDs and counts at tick 1,500. Positions agree within 0.1 mm. |
 | T07 | FR-04 | Reset during readback. A late result from the previous run changes no new IDs. Same seed and settings reproduce early growth. Randomize changes the seed. |
-| T08 | FR-05 | Toggle each overlay, orbit, hide and restore the panel twice. Confirm playback exposes only Pause/Resume and speed. Check that the five layer switches occupy separate rows. Compare topology with a control run. Invalid distances retain the last valid pair. Verify startup JS stays within 600 kB gzip and Parameters loads only when requested. Check all chunks for Inspector and charts. |
+| T08 | FR-05 | Toggle each overlay, orbit, hide and restore the panel twice. Check text Pause/Resume, the seasonal timeline and four speed buttons. Check that the five layer switches occupy separate rows. Compare topology with a control run. Invalid distances retain the last valid pair. Verify startup JS stays within 600 kB gzip and Parameters loads only when requested. Check all chunks for Inspector and charts. |
 | T09 | FR-06 | Deny WebGPU, simulate device loss and force an allocation failure separately. Fail the compute probe and verify the clock stays stopped until a successful retry. Verify the corresponding [recovery states](wireframes/startup.md) and no fallback execution. |
-| T10 | FR-01, FR-03 | Run through five dynamic cycles. Night contributes zero direct energy. Static darkness eventually stops extension. Zero attractors produces finite headings. |
-| T11 | FR-02, FR-06 | Inspect forks and leaf attachments from four views at three ages. Review backlit foliage, bark and dusk in the live scene. Compare with the [geometry criteria](007-tree-geometry.md). |
+| T10 | FR-01, FR-03 | Check seasonal light at all four boundaries. Zero intensity supplies no income. Zero attractors produce finite headings. |
+| T11 | FR-02, FR-06 | Inspect forks and leaf attachments from four views at three ages. Review backlit foliage, bark and seasonal daylight in the live scene. Compare with the [geometry criteria](007-tree-geometry.md). |
 | T12 | FR-06, FR-07 | Execute the [performance protocol](011-performance.md) and report throughput, latency, resource recovery and target misses. |
-| T13 | FR-03 | Move the static sun after tick 600. Check that old woody endpoints stay fixed, new directions respond and the tree retains its run ID. |
+| T13 | FR-03 | Edit absorption mid-run. Check that old endpoints stay fixed, the run ID remains unchanged and new growth responds to shading. |
 
 ## Focused checks
 
 Test the clock, resource conservation, parent graph validation and command ordering with small TypeScript fixtures. Run compute checks on WebGPU with zero, one and padded workgroup counts. Use a symmetric two-bud fixture to verify stable tie breaking. Compare tiny hand-calculated cases instead of maintaining a second production solver. Distinguish visual review from numeric assertions in the results.
+
+## Seasonal checks
+
+For FR-08, compare every winter tick against the last autumn geometry. Check the reserve debit, frozen bud credits, zero open area and zero GPU income at maximum intensity. Verify spring recovery, autumn suppression of lateral shoots and unchanged winter geometry even with fully funded buds. Repeat across multiple years.
+
+Verify 75 ticks at each year duration and compare growth at equal ticks. Pause and preview the four seasons on one tree. Verify that winter hides the leaves and their shadows. Check that Resume restores the original season without changing the biological clock. Verify the spring wrap, hidden tabs and reset.

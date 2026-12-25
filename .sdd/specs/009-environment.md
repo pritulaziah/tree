@@ -1,6 +1,6 @@
 # 09 · Environment and sun
 
-A small ground patch frames the maple. Keep the horizon quiet and provide enough contrast to read fine twigs at dusk. The camera orbits the trunk, permits close inspection and starts far enough back to see the developing crown. Do not override a manual camera move.
+A small ground patch frames the maple. Keep the horizon quiet and provide enough contrast to read fine twigs in winter. The camera orbits the trunk, permits close inspection and starts far enough back to see the developing crown. Do not override a manual camera move.
 
 ## Camera
 
@@ -13,14 +13,14 @@ Only the mode selector changes modes. Enter Free at the current pose. Return smo
 
 Frame Tree clears pan and zoom for the current mode and fits the current tree without rotating. Reset View also restores the initial angles. Both actions work while paused. In Free they are one-time adjustments.
 
-## Dynamic mode
+## Seasonal daylight
 
-Start shortly after sunrise. Default to a 60 simulation-second cycle, giving five cycles over the reference run. Move from east (+X) to west (−X) through a southern arc. Below the horizon hide the solar disc, disable direct energy and retain dim ambient visibility. Fade the sky and directional light smoothly near the horizon.
+The visible year starts in spring. Use equal quarters for Spring, Summer, Autumn and Winter. Keep the sun above the horizon, with longer shadows and cooler light in winter. Warm the light in autumn. Stagger budding and leaf loss using stable per-leaf variation. Match the rendered crown, leaf shadows and visible leaf count. Show fresh green leaves, a dense summer canopy, gold to red autumn colors and bare winter branches over frosty ground. Blend across the end of the year.
 
-## Static mode
+## Biological light
 
-Freeze the current direction when switching to static. Allow manual azimuth, elevation and intensity. Measure azimuth clockwise from north (−Z) toward east. A negative elevation produces night. On return to dynamic mode resume the stored orbital phase. Smooth the visual transition and use that same interpolated direction for the biological light samples.
+The [diffuse light model](005-light-and-competition.md) uses canopy geometry and the growth tick. The visible sun, sky and projected shadows belong to the renderer. Adjusting biological light does not dim the scene.
 
-## Invariants
+## Paused preview
 
-One sun state drives sky, ground shadows and growth. Changing cycle duration preserves the current phase. Speeds scale sunlight and biology together. At high speed average rapid changes in displayed sky brightness to prevent flashing. Preserve the actual sequence of light samples in compute. Nighttime growth draws only on stored energy. Climate and seasons are outside this model.
+Dragging the timeline while paused previews a point within the same year. Only presentation changes. Keep tree age, energy, light samples and command history intact. Resume restores the true season. Reset starts a new spring.

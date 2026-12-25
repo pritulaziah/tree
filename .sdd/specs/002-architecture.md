@@ -20,7 +20,7 @@ flowchart LR
 | --- | --- | --- |
 | Controller | Elapsed time and ordered commands | At most one dependent growth tick in flight |
 | Topology | Current tree and matching GPU summaries | One validated revision with stable IDs |
-| Compute | Immutable revision, sun and parameters | Results tagged by run and tick |
+| Compute | Immutable revision, seasonal light and parameters | Results tagged by run and tick |
 | Presentation | Last two committed revisions and interpolation fraction | A frame with no writes to growth state |
 | Simulation panel | Validated settings and committed metrics | Commands independent of UI widget lifetime |
 

@@ -4,6 +4,10 @@
 
 Let the observer choose a species before starting a run. Preserve maple as the first reference profile. Candidate profiles include oak, birch, willow, pine and spruce. Each profile should own bud arrangement, branching habit, dominance, light response, bark, foliage and geometry. Validate that a new profile can produce a distinct silhouette without adding species checks to the clock. Consider editable presets after a second species works.
 
+## Seasons and light
+
+- Consider an optional sunrise and sunset animation independent of playback speed.
+
 ## Interaction ideas
 
 - **Cinematic camera** could orbit slowly while keeping the growing crown in frame.

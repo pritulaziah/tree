@@ -2,6 +2,19 @@
 
 The proposed model combines local maple rules, competition for resources and space colonization. See the [research notes](../research/tree-growth-algorithms.md). Numbers below are starting values for tuning.
 
+## Annual rhythm
+
+Use the destination tick within the 75-tick year. Smooth transitions between the following illustrative rates. Taper branching to zero before autumn and stop all wood development before winter. Preserve even fully funded buds until their next eligible season.
+
+| Season | Terminal shoots | New lateral branches | Thickening |
+| --- | --- | --- | --- |
+| Spring | 100% | 100% | 60% |
+| Summer | 70% | 60% | 100% |
+| Autumn | 10% | 0% | 30% |
+| Winter | 0% | 0% | 0% |
+
+Winter suspends bud decisions, including shade stress. Keep branch positions, radii, credits and leaf attachment sites stable. Advance the clock and pay maintenance. The preview slider changes presentation only.
+
 ## One growth tick
 
 1. Freeze the current topology. Sample light and free space for all living buds from this same revision.
@@ -14,7 +27,7 @@ The proposed model combines local maple rules, competition for resources and spa
 
 Sample attractors in a moving neighborhood around living tips. Refill vacant cells from a seeded spatial sequence. Never clip points to a finished crown silhouette. Remove points within the kill distance of new wood. Assign each remaining point to the nearest eligible bud within the attraction radius, breaking ties by ID.
 
-For each bud average unit vectors to claimed points. Blend this mean with the previous axis, the combined light response from the gradient and direct sunlight and world up. Start with weights 0.8, 1.0, 0.6 and 0.35 respectively. Normalize once, cap turns at 35 degrees per extension relative to the bud axis and preserve the old heading for a zero result. The axis of a lateral bud already incorporates its branch angle.
+For each bud average unit vectors to claimed points. Blend this mean with the previous axis, the local light gradient and world up. Start with weights 0.8, 1.0, 0.6 and 0.35 respectively. Normalize once, cap turns at 35 degrees per extension relative to the bud axis and preserve the old heading for a zero result. The axis of a lateral bud already incorporates its branch angle.
 
 With no claims, omit the space term. With uniform illumination, omit the gradient. These cases must not strand a seedling. Reserve enough initial energy for the first pair of leaves.
 

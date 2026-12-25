@@ -31,6 +31,7 @@ erDiagram
         uint id
         uint segmentId
         vec3 normal
+        float capacity
         float area
     }
     ATTRACTOR {
@@ -57,6 +58,8 @@ stateDiagram-v2
 ```
 
 A spent bud produces one segment. A dead bud produces none. New terminal buds have their own identities.
+
+Each leaf ID identifies a perennial attachment site. Capacity measures the area it can support at full leaf. Area measures open foliage this tick and falls to zero after leaf drop. Previewing another season recomputes the displayed opening from capacity without changing either value.
 
 ```mermaid
 flowchart LR
