@@ -61,6 +61,16 @@ function buildLeafBlade(mesh: Mesh) {
   mesh.setVerticesData("normal", normal);
   mesh.setVerticesData("uv", uv);
   mesh.setIndices(indices);
+
+  // Each triangle starts at the local origin. Measure the folded blade
+  // once so uniform scaling preserves its actual one-sided area.
+  let area = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = Vector3.FromArray(positions, 3 * indices[i + 1]);
+    const b = Vector3.FromArray(positions, 3 * indices[i + 2]);
+    area += Vector3.Cross(a, b).length() / 2;
+  }
+  return { area, petiole: Vector3.FromArray(positions, 3) };
 }
 
 export function createTreeView(scene: Scene) {
@@ -77,7 +87,7 @@ export function createTreeView(scene: Scene) {
   leaves.material = materials.leaf;
   leafShadow.material = materials.leafShadow;
 
-  buildLeafBlade(leaves);
+  const blade = buildLeafBlade(leaves);
   buildLeafBlade(leafShadow);
   for (const mesh of [wood, woodShadow, leaves, leafShadow]) {
     mesh.alwaysSelectAsActiveMesh = true;
@@ -111,7 +121,7 @@ export function createTreeView(scene: Scene) {
     const { tips, tangents } = updateWood(state, wood, woodShadow, resize);
     segmentCount = tree.segments.length;
 
-    updateLeaves(state, leaves, leafShadow, tips, tangents, matrix);
+    updateLeaves(state, leaves, leafShadow, tips, tangents, matrix, blade);
   };
 }
 
@@ -293,6 +303,7 @@ function updateLeaves(
   tips: Vector3[],
   tangents: Vector3[],
   matrix: Matrix,
+  blade: ReturnType<typeof buildLeafBlade>,
 ) {
   const { tree, fraction } = state;
   const segments = tree.segments;
@@ -307,7 +318,7 @@ function updateLeaves(
     const attachment = tips[i];
 
     const age = tree.tick - segment.birthTick + fraction;
-    const { seed, open, size, visible } = leafAppearance(state, leaf);
+    const { seed, open, area, visible } = leafAppearance(state, leaf);
     if (!visible) {
       continue;
     }
@@ -330,15 +341,16 @@ function updateLeaves(
     const side = Vector3.Cross(leaf.normal, forward).normalize();
     const normal = Vector3.Cross(forward, side).normalize();
 
-    // The blade starts at local z = -0.24. Offset its center to pin that endpoint.
-    const origin = attachment.add(forward.scale(0.24 * size));
+    const size = Math.sqrt(area / blade.area);
     Matrix.FromXYZAxesToRef(
-      side.scale(size * (0.2 + 0.8 * open)),
+      side.scale(size),
       normal.scale(size),
       forward.scale(size),
       matrix,
     );
-    matrix.setTranslation(origin);
+    // Pin the folded petiole exactly as the leaf unfolds.
+    const offset = Vector3.TransformNormal(blade.petiole, matrix);
+    matrix.setTranslation(attachment.subtract(offset));
     matrix.copyToArray(matrices, visibleCount * 16);
 
     // Opposite leaves share one sampling position. The second lane

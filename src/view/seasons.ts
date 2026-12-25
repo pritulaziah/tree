@@ -24,8 +24,5 @@ export function leafAppearance(state: Snapshot, leaf: Leaf) {
     ? leaf.capacity * opening.fraction
     : priorArea + (leaf.area - priorArea) * fraction;
   const open = area / FULL_LEAF_AREA;
-  const size =
-    open * (0.087 + 0.07 * seed) * (1 + Math.min(0.56, tree.tick * 0.0005));
-
-  return { seed, open, size, visible: season < 0.75 && size >= 0.0001 };
+  return { seed, open, area, visible: season < 0.75 && area > 0 };
 }

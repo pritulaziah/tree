@@ -358,3 +358,55 @@ test("develops a spreading maple crown", async () => {
   expect(width / height).toBeGreaterThan(0.7);
   expect(first / height).toBeGreaterThan(0.22);
 });
+
+test("the rendered blade has the area used for light collection", async () => {
+  const scene = await openScene(document.createElement("canvas"));
+  try {
+    const { state } = new Controller(
+      new Fields(scene.getEngine() as WebGPUEngine),
+      defaults,
+    );
+    const draw = createTreeView(scene);
+    const leaf = {
+      id: 1,
+      segmentId: 1,
+      normal: new Vector3(0.3, 1, 0).normalize(),
+      area: 0,
+      capacity: 0.012,
+      side: 1,
+    };
+    state.tree.leaves = [leaf];
+    state.season = 0.3;
+    state.fraction = 1;
+
+    for (const fraction of [1, 0.5, 0.25]) {
+      state.tree.tick++;
+      leaf.area = leaf.capacity * fraction;
+      draw(state);
+      const mesh = scene.getMeshByName("Leaves") as Mesh;
+      const matrix = mesh.thinInstanceGetWorldMatrices()[0];
+      const positions = mesh.getVerticesData("position")!;
+      const indices = mesh.getIndices()!;
+      const vertex = (i: number) =>
+        Vector3.TransformCoordinates(
+          Vector3.FromArray(positions, 3 * indices[i]),
+          matrix,
+        );
+      let measured = 0;
+      for (let i = 0; i < indices.length; i += 3) {
+        const a = vertex(i);
+        measured +=
+          Vector3.Cross(
+            vertex(i + 1).subtract(a),
+            vertex(i + 2).subtract(a),
+          ).length() / 2;
+      }
+      expect(measured).toBeCloseTo(leaf.area, 7);
+      expect(
+        Vector3.Distance(vertex(1), state.tree.segments[0].tip),
+      ).toBeLessThan(1e-6);
+    }
+  } finally {
+    scene.getEngine().dispose();
+  }
+});
