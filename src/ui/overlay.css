@@ -1,0 +1,211 @@
+/* The canvas owns every pointer gesture outside the floating surfaces. */
+.maple-ui.fui-FluentProvider {
+  --inset: 24px;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+}
+
+.maple-ui .surface,
+.maple-ui .restore {
+  position: absolute;
+  pointer-events: auto;
+  background: rgba(19, 31, 28, 0.94);
+  border: 1px solid #e0f9df26;
+  border-radius: 14px;
+  box-shadow:
+    0 6px 24px #0e181526,
+    inset 0 1px #ffffff08;
+}
+
+.maple-ui [hidden] {
+  display: none;
+}
+
+.maple-ui .hud {
+  top: var(--inset);
+  left: var(--inset);
+  padding: 14px 18px 16px;
+  min-width: 178px;
+  pointer-events: none;
+}
+
+.maple-ui .actions,
+.maple-ui .playback,
+.maple-ui .field,
+.maple-ui .pair,
+.maple-ui .parameter-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.maple-ui dl {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  margin: 0;
+  gap: 10px 16px;
+}
+
+.maple-ui dt,
+.maple-ui small {
+  color: var(--colorNeutralForeground2);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.maple-ui dd {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 22px;
+  margin: 0;
+}
+
+.maple-ui .actions,
+.maple-ui .restore {
+  right: var(--inset);
+  top: var(--inset);
+  padding: 6px;
+  gap: 0;
+}
+
+.maple-ui .actions .fui-Button[aria-expanded] {
+  width: 132px;
+  justify-content: flex-start;
+}
+
+.maple-ui .parameters {
+  top: calc(var(--inset) + 54px);
+  right: var(--inset);
+  width: min(300px, calc(100vw - 2 * var(--inset)));
+  max-height: calc(100% - 3 * var(--inset) - 128px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  box-sizing: border-box;
+  padding: 4px 0;
+}
+
+.maple-ui .fui-AccordionItem + .fui-AccordionItem {
+  border-top: 1px solid #ffffff17;
+}
+
+.maple-ui .fui-AccordionHeader button {
+  font-weight: 600;
+  font-size: 14px;
+  padding: 10px 16px;
+}
+
+.maple-ui .fui-AccordionPanel {
+  margin: 0;
+  padding: 2px 18px 14px;
+}
+
+.maple-ui .field {
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.maple-ui .field .fui-Input,
+.maple-ui .field .fui-Select {
+  width: 146px;
+}
+
+.maple-ui .pair {
+  margin-top: 8px;
+}
+
+.maple-ui .pair > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.maple-ui .pair .fui-SpinButton {
+  flex: 0 0 80px;
+}
+
+.maple-ui .parameter-title {
+  font-size: 13px;
+  justify-content: space-between;
+}
+
+.maple-ui .parameter + .parameter {
+  margin-top: 12px;
+}
+
+.maple-ui .parameter .pair {
+  margin-top: 0;
+}
+
+.maple-ui .playback {
+  bottom: var(--inset);
+  inset-inline: 0;
+  /* Center within an even pixel width to avoid half-pixel SVG offsets. */
+  inset-inline-end: mod(100%, 2px);
+  margin-inline: auto;
+  width: max-content;
+  padding: 9px;
+  gap: 12px;
+  max-width: calc(100% - 2 * var(--inset));
+  box-sizing: border-box;
+}
+
+.maple-ui .playback .fui-Select {
+  width: 84px;
+}
+
+.maple-ui .layer-switches {
+  display: flex;
+  flex-direction: column;
+}
+
+.maple-ui .playback [role="alert"],
+.maple-ui .playback [role="status"] {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(280px, 80vw);
+  text-align: center;
+  font-size: 12px;
+  background: var(--colorNeutralBackground1);
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+@media (max-width: 600px) {
+  .maple-ui.fui-FluentProvider {
+    --inset: 12px;
+  }
+  .maple-ui .hud {
+    padding: 9px 12px;
+    min-width: 0;
+  }
+  .maple-ui .overlay[data-open="true"] .hud {
+    display: none;
+  }
+  .maple-ui dl {
+    gap: 4px 8px;
+  }
+  .maple-ui dd {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .maple-ui .actions .fui-Button[aria-expanded] {
+    width: 116px;
+  }
+  .maple-ui .actions {
+    gap: 0;
+    padding: 2px;
+  }
+
+  .maple-ui .actions .fui-Button {
+    min-width: 0;
+    padding-inline: 6px;
+  }
+}

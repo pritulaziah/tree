@@ -30,8 +30,8 @@ investigate. See the [validation report](reports/maple.md) for the baseline.
 
 ## P3 · Developer experience
 
-- [ ] Inspect the largest Vite chunks and measure how much Inspector adds
-  to startup. Preserve immediate access to the Simulation pane.
+- [x] Check production chunks for Inspector and measure startup cost.
+  The build enforces the startup budget and keeps Parameters on demand.
 
 ## Future ideas
 

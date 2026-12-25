@@ -25,23 +25,27 @@ The simulation runs in your browser and needs no account.
 
 ## Try a light experiment
 
-1. In **Simulation → Sun**, switch **Mode** to **Static**. Set **Azimuth**
+1. In **Parameters → Sun**, switch **Mode** to **Static**. Set **Azimuth**
    to 90° and **Elevation** to 35°.
-2. In **Playback**, set **Seed** to 41 and click **Reset**. Set **Target
-   age** to 8 and click **Advance**.
+2. In **Parameters → Simulation**, set **Seed** to 41 and click **Reset**.
+   Watch the age in the top left and pause at about 8 years.
 3. Note the tip directions. Change the azimuth to 270°, reset with the same seed
-   and advance to the same age. Compare the direction of the new tips.
+   and pause at a similar age. Compare the direction of the new tips.
 
 ## Controls
+
+Read age, height, branches and live leaves at the top left. Open **Parameters**
+at the top right to edit settings. Drag a slider or type a value and press Enter.
 
 - Drag to orbit, right-drag to pan and scroll to zoom. **Camera → Follow**
   keeps your relative zoom and pan as the tree grows. Choose **Free** to
   keep a fixed view through growth and resets.
 - **Frame Tree** fits the maple from the current angle. **Reset View**
   also restores the starting angle. Neither changes the camera mode.
-- Use **Pause** and **Step** to inspect one growth decision at a time.
-- Open **Layers** to see buds, attraction points and growth vectors.
+- Use **Pause** and **Resume** on the bottom bar. Select a speed from 0.1× to 100×.
+- Open **Parameters → Layers** to see buds, attraction points and growth vectors.
 - Press **H** outside an input to hide or restore the simulation controls.
+- Press **Esc** outside an input to close Parameters.
 
 ## Documentation
 

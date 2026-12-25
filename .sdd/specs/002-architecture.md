@@ -4,7 +4,7 @@ Vite builds a TypeScript browser application. One Babylon.js WebGPUEngine owns t
 
 ```mermaid
 flowchart LR
-    I[Native simulation panel] -->|commands| C[Fixed step controller]
+    I[React + Fluent UI] -->|commands| C[Fixed step controller]
     C -->|tick and settings| T[CPU topology]
     T -->|snapshot| G[WGSL compute]
     G -->|bud summaries| T

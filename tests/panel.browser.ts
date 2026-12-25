@@ -4,10 +4,10 @@ import { openScene } from "../src/scene";
 import { Controller } from "../src/controller";
 import { Fields } from "../src/gpu/fields";
 import { defaults } from "../src/maple";
-import { mountPanel } from "../src/panel";
+import { mountPanel } from "../src/ui/App";
 import { CameraControls } from "../src/view/camera";
 
-test("reopening does not duplicate steps", async () => {
+test("reopening preserves the four measurements and minimal playback controls", async () => {
   const canvas = document.createElement("canvas");
   document.body.append(canvas);
   const scene = await openScene(canvas);
@@ -18,34 +18,61 @@ test("reopening does not duplicate steps", async () => {
   controller.send({ type: "Pause" });
   const camera = new CameraControls(scene);
   const stop = mountPanel(document.body, controller, camera);
-  const panel = document.querySelector<HTMLElement>(".maple")!;
-  const seed = panel.querySelector<HTMLInputElement>("#seed")!;
-  const mode = panel.querySelector<HTMLSelectElement>("#camera")!;
-
   try {
-    expect(panel.innerText).toContain("Playback");
-    seed.value = "123";
+    const parameters = () =>
+      document.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    await expect.poll(() => parameters()?.textContent).toContain("Parameters");
+    expect(document.querySelector("#seed")).toBeNull();
+    const hud = document.querySelector(".hud")!;
+    expect(
+      Array.from(hud.querySelectorAll("dt"), (label) => label.textContent),
+    ).toEqual(["Age", "Height", "Branches", "Leaves"]);
+    expect(hud.textContent).not.toMatch(/Maple|Running|Paused/);
+
+    const playback = document.querySelector(".playback")!;
+    expect(playback.querySelectorAll("button")).toHaveLength(1);
+    expect(playback.querySelector("input")).toBeNull();
+    const speed = playback.querySelector("select")!;
+    speed.value = "5";
+    speed.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(controller.state.settings.speed).toBe(5);
+    parameters().click();
+    await expect.poll(() => document.querySelector("#seed")).toBeTruthy();
+
+    const seed = document.querySelector<HTMLInputElement>("#seed")!;
+    const mode = document.querySelector<HTMLSelectElement>("#camera")!;
+    const panel = document.querySelector<HTMLElement>(".overlay")!;
+
+    enter(seed, "123");
     seed.dispatchEvent(
       new KeyboardEvent("keydown", { key: "h", bubbles: true }),
     );
     expect(panel.hidden).toBe(false);
-
     expect(mode.value).toBe("Follow");
     mode.value = "Free";
-    mode.dispatchEvent(new Event("change"));
+    mode.dispatchEvent(new Event("change", { bubbles: true }));
     expect(camera.mode).toBe("Free");
 
     for (let i = 0; i < 4; i++) {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "h" }));
-      expect(panel.hidden).toBe(i % 2 === 0);
+      await expect.poll(() => panel.hidden).toBe(i % 2 === 0);
     }
 
     expect(mode.value).toBe("Free");
-    panel.querySelector<HTMLButtonElement>("#step")!.click();
-    await expect.poll(() => controller.state.tree.tick).toBe(1);
+    const play = playback.querySelector("button")!;
+    expect(play.getAttribute("aria-label")).toBe("Resume");
+    play.click();
+    await expect.poll(() => play.getAttribute("aria-label")).toBe("Pause");
+    expect(controller.state.status).toBe("Running");
+    play.click();
+    await expect.poll(() => controller.state.status).toBe("Paused");
     expect(seed.value).toBe("123");
     expect(controller.state.settings.seed).toBe(defaults.seed);
-    panel.querySelector<HTMLButtonElement>("#reset")!.click();
+    Array.from(
+      document.querySelectorAll<HTMLButtonElement>(".parameters button"),
+    )
+      .find((button) => button.textContent === "Reset")!
+      .click();
     expect(controller.state.settings.seed).toBe(123);
     expect(camera.mode).toBe("Free");
   } finally {
@@ -53,10 +80,20 @@ test("reopening does not duplicate steps", async () => {
     scene.getEngine().dispose();
     canvas.remove();
   }
-  expect(panel.isConnected).toBe(false);
+  expect(document.querySelector(".overlay")).toBeNull();
 });
 
-test("native controls reflect accepted settings and preserve the last valid distances", async () => {
+// Use the browser setter to model a user edit on a React-controlled input.
+function enter(input: HTMLInputElement, value: string) {
+  Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )!.set!.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+test("Fluent controls reflect accepted settings and preserve the last valid distances", async () => {
   const scene = await openScene(document.createElement("canvas"));
   const controller = new Controller(
     new Fields(scene.getEngine() as WebGPUEngine),
@@ -64,22 +101,61 @@ test("native controls reflect accepted settings and preserve the last valid dist
   );
   const stop = mountPanel(document.body, controller, new CameraControls(scene));
 
+  async function open(title: string) {
+    const button = () =>
+      Array.from(document.querySelectorAll("button")).find(
+        (item) => item.textContent === title,
+      );
+    await expect.poll(() => !!button()).toBe(true);
+    button()!.click();
+    await expect
+      .poll(() => button()?.getAttribute("aria-expanded"))
+      .toBe("true");
+  }
+
   try {
+    await open("Parameters");
+    await open("Sun");
     const sun = document.querySelector<HTMLSelectElement>("#sun-mode")!;
     sun.value = "Static";
-    sun.dispatchEvent(new Event("change"));
+    sun.dispatchEvent(new Event("change", { bubbles: true }));
     expect(controller.state.settings.mode).toBe("Static");
-    expect(document.querySelector<HTMLElement>("#dynamic")!.hidden).toBe(true);
-    expect(document.querySelector<HTMLElement>("#static")!.hidden).toBe(false);
+    await expect
+      .poll(() => !!document.querySelector("input[name=azimuth]"))
+      .toBe(true);
+    expect(document.querySelector("input[name=cycle]")).toBeNull();
 
+    await open("Space");
     const kill = document.querySelector<HTMLInputElement>("input[name=kill]")!;
-    kill.value = "1";
-    kill.dispatchEvent(new Event("input"));
-    expect(kill.valueAsNumber).toBe(defaults.kill);
-    kill.value = "0.2";
-    kill.dispatchEvent(new Event("input"));
+    enter(kill, "1");
+    await expect.poll(() => kill.valueAsNumber).toBe(defaults.kill);
+    enter(kill, "0.2");
     expect(controller.state.settings.kill).toBe(0.2);
 
+    const spin = document.querySelector<HTMLInputElement>(
+      'input[aria-label="Kill distance (m) value"]',
+    )!;
+    spin.focus();
+    enter(spin, "0.31");
+    spin.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    await expect.poll(() => controller.state.settings.kill).toBe(0.31);
+    expect(kill.valueAsNumber).toBe(0.31);
+
+    await open("Layers");
+    expect(document.querySelector(".parameters")!.textContent).not.toContain(
+      "Statistics",
+    );
+    const rows = Array.from(
+      document.querySelectorAll(".layer-switches .fui-Switch"),
+      (row) => row.getBoundingClientRect(),
+    );
+    expect(rows).toHaveLength(5);
+    for (let i = 1; i < rows.length; i++) {
+      expect(rows[i].left).toBe(rows[0].left);
+      expect(rows[i].top).toBeGreaterThanOrEqual(rows[i - 1].bottom);
+    }
     document.querySelector<HTMLInputElement>("input[name=buds]")!.click();
     expect(controller.state.settings.buds).toBe(true);
   } finally {

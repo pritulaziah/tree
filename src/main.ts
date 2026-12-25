@@ -9,10 +9,10 @@ import { Fields } from "./gpu/fields";
 import { defaults } from "./maple";
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { openScene } from "./scene";
-import { mountPanel } from "./panel";
 
 const message = document.querySelector<HTMLElement>("#message")!;
 const canvas = document.querySelector("canvas")!;
+const controls = document.querySelector<HTMLElement>("#controls")!;
 
 function showStartupError(title: string, body: string, label: string) {
   message.hidden = false;
@@ -39,11 +39,22 @@ async function start(): Promise<void> {
     const camera = new CameraControls(scene);
     const updateEnvironment = createEnvironment(scene, camera);
 
-    const detachPanel = mountPanel(
-      document.querySelector("main")!,
-      controller,
-      camera,
-    );
+    // A slow UI download must not delay rendering or own the scene lifetime.
+    let detachPanel = () => {};
+    void import("./ui/App")
+      .then(({ mountPanel }) => {
+        if (!scene.isDisposed) {
+          detachPanel = mountPanel(controls, controller, camera);
+        }
+      })
+      .catch((error) => {
+        if (!scene.isDisposed) {
+          console.error(error);
+          message.hidden = false;
+          message.textContent = "Controls could not load. Reload to try again.";
+        }
+      });
+
     // Keep the developer tool out of the release graph and off by default.
     if (
       import.meta.env.DEV &&
@@ -53,7 +64,12 @@ async function start(): Promise<void> {
       void import("@babylonjs/inspector")
         .then(({ ShowInspector }) => {
           if (!scene.isDisposed) {
-            const inspector = ShowInspector(scene);
+            // Inline mode moves the canvas and its overlay together into
+            // the space between the developer tools.
+            const inspector = ShowInspector(scene, {
+              layoutMode: "inline",
+              leftPaneDefaultCollapsed: true,
+            });
             scene.onDisposeObservable.addOnce(() => void inspector.dispose());
           }
         })
@@ -64,7 +80,7 @@ async function start(): Promise<void> {
 
     const suspend = () => controller.suspend();
     document.addEventListener("visibilitychange", suspend);
-    // Hiding the panel resizes the canvas without resizing the window.
+    // Track the actual canvas size, including Inspector layout changes.
     const resize = new ResizeObserver(() => engine.resize());
     resize.observe(canvas);
 

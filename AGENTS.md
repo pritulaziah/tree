@@ -12,14 +12,14 @@
 ## Project Overview
 
 Maple is a browser simulation for observing how light and competition
-shape a growing tree. The observer adjusts conditions in a native HTML panel
+shape a growing tree. The observer adjusts conditions in a floating panel
 and can replay a seeded run.
 
 ## Technical Context
 
 Use strict TypeScript targeting ES2022, Vite, Babylon.js WebGPU and WGSL.
-Use native HTML, CSS and TypeScript for the panel. Keep Babylon.js Inspector
-and its React peers in local development only. State lives in browser memory.
+Use React and Fluent UI v9 for the overlay. Keep Babylon.js Inspector
+in local development only. State lives in browser memory.
 Vitest runs unit tests and uses Playwright for Chromium checks. See
 [DEVELOPMENT.md](DEVELOPMENT.md) for the tested Node version and setup.
 
@@ -41,9 +41,13 @@ Vitest runs unit tests and uses Playwright for Chromium checks. See
 │   ├── growth.ts         # Energy allocation and topology
 │   ├── view/             # Geometry, materials, sky and debug layers
 │   │   └── camera.ts     # Follow and Free orbit controls
-│   ├── panel.ts          # Native control bindings and subscription
-│   ├── panel.html        # Simulation panel markup
-│   ├── panel.css         # Responsive panel layout
+│   ├── ui/
+│   │   ├── App.tsx        # Overlay lifecycle, theme and shortcuts
+│   │   ├── Hud.tsx        # Tree statistics
+│   │   ├── Playback.tsx   # Pause, resume and speed
+│   │   ├── Parameters.tsx # Lazy settings editor
+│   │   ├── snapshot.ts    # Cached view of committed state
+│   │   └── overlay.css    # Responsive layout above the canvas
 │   └── metrics.ts        # Frame and simulation measurements
 ├── tests/                # Unit, browser and reference scenarios
 ├── reports/              # Recorded validation results
@@ -90,6 +94,10 @@ Keep topology and resource allocation in TypeScript. Use WGSL for custom
 shading and GPU field evaluation. Route simulation actions through the
 controller. Draw only committed revisions and discard stale readbacks
 after a reset.
+
+Keep React outside the render loop. Use named imports for Fluent UI and
+icons. Load the editor on demand. The startup JS budget includes the
+engine and overlay and is 600 kB after gzip.
 
 ### Code Quality
 

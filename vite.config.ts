@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
 
@@ -22,25 +23,82 @@ const chromium = {
 export default defineConfig({
   // Keep built asset URLs relative so GitHub Pages can serve the app from a subpath.
   base: "./",
+  build: {
+    rolldownOptions: {
+      onwarn(warning, log) {
+        // Fluent marks client components for server rendering frameworks.
+        // This app runs entirely in the browser.
+        if (
+          warning.code === "MODULE_LEVEL_DIRECTIVE" &&
+          warning.message.includes("use client") &&
+          (warning.message.includes("@fluentui") ||
+            warning.message.includes("@griffel"))
+        ) {
+          return;
+        }
+        log(warning);
+      },
+    },
+  },
   plugins: [
     {
       name: "check-production-dependencies",
+      enforce: "post",
       apply: "build",
-      generateBundle(_, bundle) {
-        // Check lazy chunks too. A dynamic import alone still ships its dependencies.
-        for (const chunk of Object.values(bundle)) {
-          if (chunk.type !== "chunk") {
-            continue;
+      writeBundle(_, bundle) {
+        const chunks = Object.values(bundle).filter(
+          (item) => item.type === "chunk",
+        );
+        const startup = new Set<string>();
+
+        // The overlay is requested at startup even though it is a dynamic import.
+        // Count its static dependencies once if shared with the engine.
+        function include(file: string) {
+          const chunk = bundle[file];
+          if (startup.has(file) || chunk?.type !== "chunk") {
+            return;
           }
+          startup.add(file);
+          chunk.imports.forEach(include);
+        }
+
+        for (const chunk of chunks) {
+          if (
+            chunk.isEntry ||
+            chunk.facadeModuleId
+              ?.replaceAll("\\", "/")
+              .endsWith("/src/ui/App.tsx")
+          ) {
+            include(chunk.fileName);
+          }
+
           for (const id of chunk.moduleIds) {
             if (
-              /\/node_modules\/(?:@babylonjs\/inspector|react|react-dom)\//.test(
+              /\/node_modules\/(?:@babylonjs\/inspector|@fluentui\/react-charts)\//.test(
                 id.replaceAll("\\", "/"),
               )
             ) {
-              this.error("Developer UI found in production bundle: " + id);
+              this.error("Unexpected production dependency: " + id);
             }
           }
+        }
+
+        let bytes = 0;
+        for (const chunk of chunks) {
+          if (startup.has(chunk.fileName)) {
+            bytes += gzipSync(chunk.code).length;
+            if (
+              chunk.moduleIds.some((id) =>
+                id.replaceAll("\\", "/").endsWith("/src/ui/Parameters.tsx"),
+              )
+            ) {
+              this.error("Load Parameters on demand.");
+            }
+          }
+        }
+        console.log(`Startup JavaScript: ${(bytes / 1000).toFixed(1)} kB gzip`);
+        if (bytes > 600_000) {
+          this.error("Startup JavaScript exceeds the 600 kB gzip budget.");
         }
       },
     },

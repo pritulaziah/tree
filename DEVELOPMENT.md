@@ -12,8 +12,7 @@ npx playwright install chromium
 npm run dev
 ```
 
-Open the localhost URL from Vite. Look for a shoot and the simulation
-panel. If startup reports that WebGPU is required, check hardware
+Open the localhost URL from Vite. Look for a shoot and the playback bar. If startup reports that WebGPU is required, check hardware
 acceleration and WebGPU availability in the browser. The application
 requires a compute-capable adapter and has no WebGL fallback.
 
@@ -30,8 +29,10 @@ Follow a single growth step through the application.
 3. [Growth](src/growth.ts) allocates resources and updates the tree.
    Change species defaults in [maple.ts](src/maple.ts).
 4. [Tree geometry](src/view/tree.ts) and [environment](src/view/environment.ts)
-   display committed state. [Panel bindings](src/panel.ts) connect
-   [native HTML controls](src/panel.html) to the controller and camera.
+   display committed state. The [React overlay](src/ui/App.tsx) reads
+   [cached summaries](src/ui/snapshot.ts) with `useSyncExternalStore`.
+   Simulation changes go through the controller and camera actions go
+   directly to the orbit controls. Keep the frame loop outside React.
 
 ## Inspect a local scene
 
@@ -39,9 +40,22 @@ Append `?inspector` to the Vite development URL on localhost, 127.0.0.1
 or [::1] to load Babylon.js Inspector V2. Remove the flag and reload
 to return to the normal app. The simulation panel works independently.
 
-npm installs React and React DOM as development peers of Inspector.
-Keep them out of the application UI. The production build checks every
-output chunk for Inspector and its React runtime, including lazy chunks.
+## Keep the startup download small
+
+Import individual Fluent UI components and icons by name so Vite can
+remove unused exports. The engine starts independently of the React
+overlay. Opening Parameters for the first time loads the accordion,
+sliders, numeric fields and tooltips. Keep the editor mounted when
+collapsed to preserve drafts.
+
+`npm run build` checks the 600 kB gzip startup JavaScript budget.
+It includes the engine, HUD, playback and their static dependencies,
+counting shared chunks once. It rejects a startup import of the editor
+and checks every chunk for Inspector and Fluent charts.
+
+To verify the split, open a production preview with the browser cache
+disabled. Check the Network tab for the entry and App scripts. Open
+Parameters twice. Its script should load on the first click only.
 
 ## Run checks
 
@@ -51,10 +65,10 @@ available and the window visible during performance measurements.
 
 | Command | What it checks |
 | --- | --- |
-| `npm run lint` | Oxlint checks for TypeScript and the Vite config |
+| `npm run lint` | Oxlint checks for TypeScript, TSX and the Vite config |
 | `npm run format:check` | Prettier formatting without modifying files |
 | `npm test` | Model, growth and controller unit tests |
-| `npm run browser` | WebGPU, playback, rendering and native controls |
+| `npm run browser` | WebGPU, playback, rendering and Fluent controls |
 | `npm run reference` | Camera views, repeated resets and overload |
 | `npm run reference:timing` | Three five-minute runs and speed samples |
 | `npm run build` | TypeScript checks and production output in `dist/` |

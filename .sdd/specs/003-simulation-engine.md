@@ -8,10 +8,10 @@ Accumulate visible elapsed time multiplied by speed. Consume one fixed interval 
 
 ## Commands
 
-- **Pause** stops scheduling and lets a submitted tick settle. Show Paused only after it settles. Orbit and zoom remain live.
-- **Step** while paused commits exactly one tick and returns to Paused. Ignore repeat clicks while busy. Show the new state immediately.
+- **Pause** stops scheduling and lets a submitted tick settle. Switch the button to Resume once it settles. Orbit and zoom remain live.
+- **Step** (internal testing only) while paused commits exactly one tick and returns to Paused. Ignore repeat clicks while busy. Show the new state immediately.
 - **Speed** accepts 0.1×, 1×, 5×, 10×, 50× or 100×. A multiplier requests throughput and never changes step length.
-- **Advance to age** rounds the requested future age up to a tick. Freeze real-time accumulation, run the same steps in order, display progress and pause at the target. Cancel stops at the next committed boundary. Reject past targets with a restart hint.
+- **Advance to age** (internal testing only) rounds the requested future age up to a tick. Freeze real-time accumulation, run the same steps in order, publish progress and pause at the target. Cancel stops at the next committed boundary. Reject past targets with a restart hint.
 - **Reset** cancels queued work, increments run ID and restores tick zero with the displayed seed and current settings. Randomize selects a new unsigned 32-bit seed first.
 
 Apply simulation edits at the next unstarted tick. While paused, show pending settings and allow a lighting preview without changing the committed tree. Record effective tick and order for replay. Reset with current settings cannot reconstruct earlier mid-run edits without that history.

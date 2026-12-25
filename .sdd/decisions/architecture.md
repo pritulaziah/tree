@@ -2,7 +2,7 @@
 
 ## Agreed constraints
 
-- Use Vite, TypeScript, Babylon.js and native DOM controls. Keep Inspector V2 in local development only. Require [WebGPUEngine](https://doc.babylonjs.com/typedoc/classes/_babylonjs_core.WebGPUEngine). Write compute kernels and custom rendering shaders in WGSL. Explicit resource bindings keep the GPU interface visible. Test buffer layouts against shader declarations.
+- Use Vite, TypeScript, Babylon.js and React controls with Fluent UI v9. Keep Inspector V2 in local development only. Require [WebGPUEngine](https://doc.babylonjs.com/typedoc/classes/_babylonjs_core.WebGPUEngine). Write compute kernels and custom rendering shaders in WGSL. Explicit resource bindings keep the GPU interface visible. Test buffer layouts against shader declarations.
 - Separate simulation decisions from presentation. Shared GPU resources are allowed. No headless requirement, WebGL fallback or duplicate CPU solver.
 - Use fixed simulation steps. Camera speed, frame rate and diagnostic views must not change which buds grow.
 - Start with an observer and one maple. Treat later species as parameter profiles with geometry and material variations.
