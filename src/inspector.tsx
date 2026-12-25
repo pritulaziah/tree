@@ -4,37 +4,48 @@ import { useState, useEffect } from "react";
 import type { Controller, Command } from "./controller";
 import type { Settings } from "./maple";
 import type { IShellService } from "@babylonjs/inspector";
+import { TICKS_PER_YEAR } from "./time";
+import inspectorStyles from "./inspector.css?raw";
 
-function Simulation({ controller: c }: { controller: Controller }) {
-  const [, setRev] = useState(0);
-  const [age, setAge] = useState("40");
-  const [seed, setSeed] = useState(String(c.state.settings.seed));
-  useEffect(() => c.subscribe(() => setRev((v) => v + 1)), [c]);
-  const a = c.state,
-    s = a.settings,
-    t = a.tree;
+function Simulation({ controller }: { controller: Controller }) {
+  const [, setRevision] = useState(0);
+  const [targetAge, setTargetAge] = useState("40");
+  const [seed, setSeed] = useState(String(controller.state.settings.seed));
+
+  // The controller keeps the same snapshot object as it commits new ticks.
+  useEffect(
+    () => controller.subscribe(() => setRevision((revision) => revision + 1)),
+    [controller],
+  );
+
+  const state = controller.state;
+  const { settings, tree } = state;
+
   function edit(values: Partial<Settings>) {
-    c.send({ type: "Edit", values });
+    controller.send({ type: "Edit", values });
   }
+
   function button(text: string, command: Command, disabled = false) {
     return (
-      <button disabled={disabled} onClick={() => c.send(command)}>
+      <button disabled={disabled} onClick={() => controller.send(command)}>
         {text}
       </button>
     );
   }
+
   function toggle(label: string, key: keyof Settings) {
     return (
       <label>
         {label}
         <input
           type="checkbox"
-          checked={!!s[key]}
-          onChange={(e) => edit({ [key]: e.target.checked })}
+          checked={!!settings[key]}
+          onChange={(event) => edit({ [key]: event.target.checked })}
         />
       </label>
     );
   }
+
   function range(
     label: string,
     key: keyof Settings,
@@ -42,7 +53,7 @@ function Simulation({ controller: c }: { controller: Controller }) {
     max: number,
     step = 0.01,
   ) {
-    const value = Number(s[key]);
+    const value = Number(settings[key]);
     return (
       <label>
         {label}
@@ -52,41 +63,31 @@ function Simulation({ controller: c }: { controller: Controller }) {
           max={max}
           step={step}
           value={value}
-          onChange={(e) => edit({ [key]: Number(e.target.value) })}
+          onChange={(event) => edit({ [key]: Number(event.target.value) })}
         />
         <output>{Number(value.toFixed(2))}</output>
       </label>
     );
   }
-  const height = t.segments.reduce((v, b) => Math.max(v, b.tip.y), 0);
-  const paused = a.status === "Paused";
+
+  const height = tree.segments.reduce(
+    (highest, segment) => Math.max(highest, segment.tip.y),
+    0,
+  );
+  const paused = state.status === "Paused";
+
   return (
     <div className="maple">
-      <style>{`
- .maple{overflow-y:auto;width:100%;height:100%;box-sizing:border-box;padding:16px;font:13px/1.5 system-ui;font-variant-numeric:tabular-nums}
- .maple h2{margin:0;font:500 27px/1.4 Georgia,serif}
- .maple small{letter-spacing:.13em;text-transform:uppercase;opacity:.72;font-size:10px}
- .maple summary{cursor:pointer;font-weight:600;padding:11px 0}
- .maple details{border-top:1px solid #8884;padding-bottom:6px}
- .maple label,.maple .row{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:4px 0}
- .maple .row>*{flex:1}
- .maple input,.maple button,.maple select{font:inherit;color:inherit;accent-color:#97b889;cursor:pointer}
- .maple input[type=range]{width:36%;margin-left:auto}
- .maple output{min-width:33px;text-align:right}
- .maple input[type=number],.maple select,.maple button{border-radius:5px;border:1px solid #8884;padding:5px 8px;background:#8881;max-width:115px}
- .maple option{color:#243028;background:#fff}
- .maple button:hover{background:#8a87}.maple button:disabled{opacity:.45}
- .maple .row button:first-child{background:#426648;color:white}
- .maple .readout{background:#8a83;padding:12px;margin:12px 0;border-radius:7px}
- `}</style>
-      <small>Acer · {a.status}</small>
+      {/* The Inspector pane lives in a shadow root, outside the page stylesheet. */}
+      <style>{inspectorStyles}</style>
+      <small>Acer · {state.status}</small>
       <h2>Maple</h2>
       <div className="readout">
         <div className="row">
           <div>
             <small>Age</small>
             <br />
-            {(t.tick / 75).toFixed(2)} yr
+            {(tree.tick / TICKS_PER_YEAR).toFixed(2)} yr
           </div>
           <div>
             <small>Height</small>
@@ -96,10 +97,11 @@ function Simulation({ controller: c }: { controller: Controller }) {
           <div>
             <small>Leaves</small>
             <br />
-            {t.leaves.filter((l) => l.area > 0).length}
+            {tree.leaves.filter((leaf) => leaf.area > 0).length}
           </div>
         </div>
       </div>
+
       <div className="row">
         {button(paused ? "Resume" : "Pause", {
           type: paused ? "Resume" : "Pause",
@@ -107,22 +109,28 @@ function Simulation({ controller: c }: { controller: Controller }) {
         {button("Step", { type: "Step" }, !paused)}
         <select
           aria-label="Speed"
-          value={s.speed}
-          onChange={(e) =>
-            c.send({ type: "Speed", value: Number(e.target.value) })
+          value={settings.speed}
+          onChange={(event) =>
+            controller.send({
+              type: "Speed",
+              value: Number(event.target.value),
+            })
           }
         >
-          {[0.1, 1, 5, 10, 50, 100].map((x) => (
-            <option key={x} value={x}>
-              {x}×
+          {[0.1, 1, 5, 10, 50, 100].map((speed) => (
+            <option key={speed} value={speed}>
+              {speed}×
             </option>
           ))}
         </select>
       </div>
-      {c.metrics.lagging && a.status === "Running" && (
-        <small>Running below target · {c.metrics.speed.toFixed(1)}×</small>
+      {controller.metrics.lagging && state.status === "Running" && (
+        <small>
+          Running below target · {controller.metrics.speed.toFixed(1)}×
+        </small>
       )}
-      {a.error && <p role="alert">{a.error}</p>}
+      {state.error && <p role="alert">{state.error}</p>}
+
       <details open>
         <summary>Playback</summary>
         <label>
@@ -132,22 +140,22 @@ function Simulation({ controller: c }: { controller: Controller }) {
             min={0}
             max={4294967295}
             value={seed}
-            onChange={(e) => setSeed(e.target.value)}
+            onChange={(event) => setSeed(event.target.value)}
           />
         </label>
         <div className="row">
           <button
             onClick={() => {
               edit({ seed: Number(seed) >>> 0 });
-              c.send({ type: "Reset" });
+              controller.send({ type: "Reset" });
             }}
           >
             Reset
           </button>
           <button
             onClick={() => {
-              c.send({ type: "Randomize" });
-              setSeed(String(c.state.settings.seed));
+              controller.send({ type: "Randomize" });
+              setSeed(String(controller.state.settings.seed));
             }}
           >
             Randomize
@@ -156,23 +164,24 @@ function Simulation({ controller: c }: { controller: Controller }) {
         <label>
           Target age
           <input
-            value={age}
+            value={targetAge}
             type="number"
             min={0}
-            onChange={(e) => setAge(e.target.value)}
+            onChange={(event) => setTargetAge(event.target.value)}
           />
         </label>
         <div className="row">
-          {a.target ? (
+          {state.target ? (
             <>
-              <progress value={t.tick} max={a.target} />
+              <progress value={tree.tick} max={state.target} />
               {button("Cancel", { type: "Cancel" })}
             </>
           ) : (
-            button("Advance", { type: "Advance", value: Number(age) })
+            button("Advance", { type: "Advance", value: Number(targetAge) })
           )}
         </div>
       </details>
+
       <details>
         <summary>Growth</summary>
         {range("Rate", "rate", 0, 3)}
@@ -180,30 +189,35 @@ function Simulation({ controller: c }: { controller: Controller }) {
         {range("Internode m", "length", 0.03, 0.4)}
         {range("Dominance", "dominance", 0, 1)}
       </details>
+
       <details>
         <summary>Tropisms</summary>
         {range("Phototropism", "light", 0, 2)}
         {range("Upward bias", "up", 0, 2)}
       </details>
+
       <details>
         <summary>Space</summary>
         {range("Radius m", "radius", 0.02, 2)}
         {range("Kill distance", "kill", 0.01, 1)}
         {range("Density", "density", 0, 3)}
       </details>
+
       <details>
         <summary>Sun</summary>
         <label>
           Mode
           <select
-            value={s.mode}
-            onChange={(e) => edit({ mode: e.target.value as Settings["mode"] })}
+            value={settings.mode}
+            onChange={(event) =>
+              edit({ mode: event.target.value as Settings["mode"] })
+            }
           >
             <option>Dynamic</option>
             <option>Static</option>
           </select>
         </label>
-        {s.mode === "Static" ? (
+        {settings.mode === "Static" ? (
           <>
             {range("Azimuth °", "azimuth", 0, 360, 1)}
             {range("Elevation °", "elevation", -90, 90, 1)}
@@ -215,12 +229,14 @@ function Simulation({ controller: c }: { controller: Controller }) {
         {range("Night growth", "night", 0, 1)}
         {toggle("Self-shading", "shade")}
       </details>
+
       <details>
         <summary>Appearance</summary>
         {range("Bark relief", "bark", 0, 1)}
         {range("Translucency", "translucency", 0, 1)}
         {range("Sky glow", "glow", 0, 1)}
       </details>
+
       <details>
         <summary>Debug</summary>
         {toggle("Skeleton", "skeleton")}
@@ -229,18 +245,20 @@ function Simulation({ controller: c }: { controller: Controller }) {
         {toggle("Growth vectors", "vectors")}
         {toggle("Exposure", "exposure")}
       </details>
+
       <details>
         <summary>Statistics</summary>
         <p>
-          Tick {t.tick} · {t.segments.length} segments
+          Tick {tree.tick} · {tree.segments.length} segments
           <br />
-          {t.buds.filter((b) => b.lateral && b.state === "Spent").length +
-            1}{" "}
-          axes · {t.reserve.toFixed(2)} reserve
+          {tree.buds.filter((bud) => bud.lateral && bud.state === "Spent")
+            .length + 1}{" "}
+          axes · {tree.reserve.toFixed(2)} reserve
           <br />
-          {c.metrics.fps.toFixed(1)} FPS · {c.metrics.speed.toFixed(2)}×<br />
-          {c.fields.latency.toFixed(1)} ms readback ·{" "}
-          {(c.fields.bytes / 1048576).toFixed(1)} MiB
+          {controller.metrics.fps.toFixed(1)} FPS ·{" "}
+          {controller.metrics.speed.toFixed(2)}×<br />
+          {controller.fields.latency.toFixed(1)} ms readback ·{" "}
+          {(controller.fields.bytes / 1048576).toFixed(1)} MiB
         </p>
       </details>
       <small>H · Hide Inspector</small>
@@ -257,7 +275,9 @@ export function attachInspector(
   hint.style.cssText =
     "position:fixed;right:20px;bottom:18px;color:#fff;background:#163226b5;padding:8px 15px;border-radius:16px;border:none;cursor:pointer";
   document.body.append(hint);
+
   let token: ReturnType<typeof ShowInspector> | undefined;
+
   async function setVisibility() {
     if (token) {
       const previous = token;
@@ -267,6 +287,7 @@ export function attachInspector(
       return;
     }
     hint.hidden = true;
+
     const handle = ShowInspector(scene, {
       layoutMode: "inline",
       disableTeachingMoments: true,
@@ -287,6 +308,8 @@ export function attachInspector(
               order: -1,
               content: () => <Simulation controller={controller} />,
             });
+
+            // Babylon can select Properties while mounting. Re-select after layout.
             const select = () =>
               shell.sidePanes
                 .find((item) => item.key === "Simulation")
@@ -306,6 +329,7 @@ export function attachInspector(
         },
       ],
     });
+
     token = handle;
     handle.onDisposed.addOnce(() => {
       if (token === handle) {
@@ -315,39 +339,49 @@ export function attachInspector(
       }
     });
   }
+
+  // Serialize transitions so rapid H presses cannot mount duplicate panes.
   let disposed = false;
   let queue = Promise.resolve();
   let visible = false;
+
   function toggle() {
     visible = !visible;
     queue = queue.then(() => {
-      if (!disposed && visible !== !!token) return setVisibility();
+      if (!disposed && visible !== !!token) {
+        return setVisibility();
+      }
     });
   }
-  const press = (e: KeyboardEvent) => {
+
+  // Inspect the composed path because Inspector inputs live inside a shadow root.
+  const handleKeyDown = (event: KeyboardEvent) => {
     if (
-      e.key.toLowerCase() === "h" &&
-      !e.repeat &&
-      !e.ctrlKey &&
-      !e.altKey &&
-      !e.metaKey &&
-      !e
+      event.key.toLowerCase() === "h" &&
+      !event.repeat &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.metaKey &&
+      !event
         .composedPath()
         .some(
-          (el) =>
-            el instanceof HTMLInputElement ||
-            el instanceof HTMLTextAreaElement ||
-            (el instanceof HTMLElement && el.isContentEditable),
+          (element) =>
+            element instanceof HTMLInputElement ||
+            element instanceof HTMLTextAreaElement ||
+            (element instanceof HTMLElement && element.isContentEditable),
         )
-    )
+    ) {
       toggle();
+    }
   };
+
   hint.onclick = toggle;
-  window.addEventListener("keydown", press);
+  window.addEventListener("keydown", handleKeyDown);
   toggle();
+
   return async () => {
     disposed = true;
-    window.removeEventListener("keydown", press);
+    window.removeEventListener("keydown", handleKeyDown);
     hint.remove();
     await queue;
     await token?.dispose();

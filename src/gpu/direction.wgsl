@@ -1,18 +1,42 @@
-@group(0) @binding(1) var<storage,read> axes:array<vec4f>;
-@group(0) @binding(2) var<storage,read> exposure:array<vec4f>;
-@group(0) @binding(3) var<storage,read> freeSpace:array<vec4f>;
-@group(0) @binding(4) var<storage,read_write> summary:array<vec4f>;
-@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) tid:vec3u){
- let i=tid.x;
- if(i>=u32(params[1].x)){return;}
- let a=axes[i].xyz;
- let e=exposure[i];
- let free=freeSpace[i];
- let v=a+free.xyz*0.8+params[2].z*e.xyz+vec3f(0,params[2].w,0);
- var d=unit(v);
- if(length(v)<0.0001){d=a;}
- let c=dot(a,d);
- if(c<0.819152){let tangent=unit(d-c*a);d=unit(a*0.819152+tangent*0.573576);}
- summary[i*2u]=vec4f(d,e.w);
- summary[i*2u+1u]=vec4f((0.05+e.w)*(1.0+min(4.0,free.w)*0.16),0,0,0);
+@group(0) @binding(1) var<storage, read> axes: array<vec4f>;
+@group(0) @binding(2) var<storage, read> exposure: array<vec4f>;
+@group(0) @binding(3) var<storage, read> freeSpace: array<vec4f>;
+@group(0) @binding(4) var<storage, read_write> summary: array<vec4f>;
+
+// Limit each extension to a 35-degree turn relative to the bud axis.
+const COS_MAX_TURN = 0.819152;
+const SIN_MAX_TURN = 0.573576;
+
+fn limitTurn(axis: vec3f, proposal: vec3f) -> vec3f {
+    if (length(proposal) < 0.0001) {
+        return axis;
+    }
+
+    let direction = unit(proposal);
+    let alignment = dot(axis, direction);
+    if (alignment >= COS_MAX_TURN) {
+        return direction;
+    }
+
+    let tangent = unit(direction - alignment * axis);
+    return unit(axis * COS_MAX_TURN + tangent * SIN_MAX_TURN);
+}
+
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) thread: vec3u) {
+    let bud = thread.x;
+    if (bud >= u32(params.counts.x)) {
+        return;
+    }
+
+    let axis = axes[bud].xyz;
+    let light = exposure[bud];
+    let space = freeSpace[bud];
+    let proposal = axis + space.xyz * 0.8 + params.lightWeight * light.xyz
+        + vec3f(0, params.upwardBias, 0);
+
+    // Limit the advantage of crowded point samples to four claims per bud.
+    let demand = (0.05 + light.w) * (1.0 + min(4.0, space.w) * 0.16);
+    summary[bud * 2u] = vec4f(limitTurn(axis, proposal), light.w);
+    summary[bud * 2u + 1u] = vec4f(demand, 0, 0, 0);
 }

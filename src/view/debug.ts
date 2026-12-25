@@ -1,56 +1,96 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { CreateLineSystem } from "@babylonjs/core/Meshes/Builders/linesBuilder";
 import { Color4 } from "@babylonjs/core/Maths/math.color";
-import { V, living } from "../model";
+import { Vector3, living } from "../model";
 import type { Snapshot } from "../controller";
 
-export function drawDebug(scene: Scene, a: Snapshot) {
-  const { settings: s, tree: t, display } = a;
-  const on = s.skeleton || s.buds || s.attractors || s.vectors;
-  const key = on
-    ? [t.runId, t.tick, s.skeleton, s.buds, s.attractors, s.vectors].join()
+export function drawDebug(scene: Scene, state: Snapshot) {
+  const { settings, tree, display } = state;
+  const enabled =
+    settings.skeleton ||
+    settings.buds ||
+    settings.attractors ||
+    settings.vectors;
+  const key = enabled
+    ? [
+        tree.runId,
+        tree.tick,
+        settings.skeleton,
+        settings.buds,
+        settings.attractors,
+        settings.vectors,
+      ].join()
     : "";
-  if (scene.metadata.debug === key) return;
+
+  // Orbiting the camera does not change the underlying debug geometry.
+  if (scene.metadata.debug === key) {
+    return;
+  }
+
   scene.metadata.debug = key;
   scene.getMeshByName("Growth overlays")?.dispose();
-  if (!on) return;
-  const lines: V[][] = [],
-    colors: Color4[][] = [];
-  function line(x: V, y: V, c: Color4) {
-    lines.push([x, y]);
-    colors.push([c, c]);
+  if (!enabled) {
+    return;
   }
-  function cross(p: V, c: Color4) {
-    for (const v of [V.Right(), V.Up(), V.Forward()])
-      line(p.add(v.scale(0.011)), p.subtract(v.scale(0.011)), c);
+
+  const lines: Vector3[][] = [];
+  const colors: Color4[][] = [];
+
+  function line(start: Vector3, end: Vector3, color: Color4) {
+    lines.push([start, end]);
+    colors.push([color, color]);
   }
-  if (s.skeleton)
-    for (const p of t.segments)
+
+  function cross(position: Vector3, color: Color4) {
+    for (const axis of [Vector3.Right(), Vector3.Up(), Vector3.Forward()]) {
       line(
-        t.segments[p.parentId - 1]?.tip ?? V.Zero(),
-        p.tip,
+        position.add(axis.scale(0.011)),
+        position.subtract(axis.scale(0.011)),
+        color,
+      );
+    }
+  }
+
+  if (settings.skeleton) {
+    for (const segment of tree.segments) {
+      line(
+        tree.segments[segment.parentId - 1]?.tip ?? Vector3.Zero(),
+        segment.tip,
         new Color4(0.97, 0.74, 0.22, 1),
       );
-  if (s.buds || s.vectors)
-    for (const b of t.buds.filter(living)) {
-      const p = t.segments[b.segmentId - 1].tip;
-      if (s.buds)
+    }
+  }
+
+  if (settings.buds || settings.vectors) {
+    for (const bud of tree.buds.filter(living)) {
+      const position = tree.segments[bud.segmentId - 1].tip;
+      if (settings.buds) {
         cross(
-          p,
-          b.lateral
+          position,
+          bud.lateral
             ? new Color4(0.97, 0.25, 0.27, 1)
             : new Color4(0.08, 0.75, 0.88, 1),
         );
-      const i = display?.slots.get(b.id);
-      if (s.vectors && display && i !== undefined)
+      }
+
+      // New buds have no direction sample until the next GPU dispatch.
+      const slot = display?.slots.get(bud.id);
+      if (settings.vectors && display && slot !== undefined) {
         line(
-          p,
-          p.add(V.FromArray(display.values, i * 8).scale(0.13)),
+          position,
+          position.add(Vector3.FromArray(display.values, slot * 8).scale(0.13)),
           new Color4(0.13, 0.9, 0.85, 1),
         );
+      }
     }
-  if (s.attractors)
-    for (const p of t.points) cross(p.position, new Color4(0.9, 0.2, 0.84, 1));
+  }
+
+  if (settings.attractors) {
+    for (const point of tree.points) {
+      cross(point.position, new Color4(0.9, 0.2, 0.84, 1));
+    }
+  }
+
   if (lines.length) {
     const mesh = CreateLineSystem("Growth overlays", { lines, colors }, scene);
     mesh.renderingGroupId = 2;

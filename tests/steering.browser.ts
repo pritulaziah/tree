@@ -1,46 +1,55 @@
+import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { openScene } from "../src/scene";
 import { Fields } from "../src/gpu/fields";
 import { sample } from "../src/gpu/steering";
-import { initialTree, V } from "../src/model";
+import { initialTree, Vector3 } from "../src/model";
 import { defaults } from "../src/maple";
 import { advanceSun, dawn } from "../src/sun";
-let f: Fields;
+
+let fields: Fields;
+
 beforeAll(async () => {
-  f = new Fields(
-    (await openScene(document.createElement("canvas"))).getEngine() as any,
+  fields = new Fields(
+    (
+      await openScene(document.createElement("canvas"))
+    ).getEngine() as WebGPUEngine,
   );
 });
-afterAll(() => f?.engine.dispose());
+
+afterAll(() => fields?.engine.dispose());
 const tree = initialTree(1, 1);
-test("nearestBudWinsStableTie", async () => {
-  const t = initialTree(1, 1);
-  t.buds.push({ ...t.buds[0], id: 2 });
-  t.points.push({ id: 1, position: new V(0.25, 0.2, 0) });
-  const r = await sample(f, t, dawn, defaults);
-  expect(r.buds[0].axis.x).toBeGreaterThan(r.buds[1].axis.x);
+
+test("nearest bud wins stable tie", async () => {
+  const pairedTree = initialTree(1, 1);
+  // Place both buds at exactly the same tip so only their IDs break the tie.
+  pairedTree.buds.push({ ...pairedTree.buds[0], id: 2 });
+  pairedTree.points.push({ id: 1, position: new Vector3(0.25, 0.2, 0) });
+  const result = await sample(fields, pairedTree, dawn, defaults);
+
+  expect(result.buds[0].axis.x).toBeGreaterThan(result.buds[1].axis.x);
 });
-test("noClaimsKeepsFiniteAxis", async () => {
-  const a = (await sample(f, tree, dawn, defaults)).buds[0].axis;
-  expect(a.length()).toBeCloseTo(1);
-  expect(a.y).toBeGreaterThan(0.819);
+
+test("no claims keeps finite axis", async () => {
+  const axis = (await sample(fields, tree, dawn, defaults)).buds[0].axis;
+
+  expect(axis.length()).toBeCloseTo(1);
+  expect(axis.y).toBeGreaterThan(0.819);
 });
-test("mirroredLightReversesBias", async () => {
-  for (const azimuth of [90, 270])
-    expect(
-      Math.sign(
-        (
-          await sample(
-            f,
-            tree,
-            advanceSun(dawn, { ...defaults, mode: "Static", azimuth }),
-            defaults,
-          )
-        ).buds[0].axis.x,
-      ),
-    ).toBe(azimuth === 90 ? 1 : -1);
+
+test("mirrored light reverses bias", async () => {
+  for (const azimuth of [90, 270]) {
+    const sun = advanceSun(dawn, { ...defaults, mode: "Static", azimuth });
+    const result = await sample(fields, tree, sun, defaults);
+    const expectedSign = azimuth === 90 ? 1 : -1;
+
+    expect(Math.sign(result.buds[0].axis.x)).toBe(expectedSign);
+  }
 });
-test("onlySummariesReturn", async () => {
-  await sample(f, tree, dawn, defaults);
-  expect(f.readBytes).toBe(48);
+
+test("only summaries return", async () => {
+  await sample(fields, tree, dawn, defaults);
+  // One bud uses two vec4s and its supporting segment uses one more.
+
+  expect(fields.readBytes).toBe(48);
 });

@@ -1,22 +1,44 @@
 uniform solar: vec4f;
 uniform style: vec4f;
 varying ray: vec3f;
-@fragment fn main(input:FragmentInputs)->FragmentOutputs{
- let v=normalize(fragmentInputs.ray);
- let s=uniforms.solar;
- let day=s.w;
- let dusk=1.0-smoothstep(0.0,.5,s.y);
- let h=pow(max(v.y,0.0),.57);
- let horizon=mix(vec3f(.94,.95,.82),vec3f(1,.70,.45),dusk);
- let blue=mix(horizon,vec3f(.23,.60,.83),h);
- let night=mix(vec3f(.17,.235,.36),vec3f(.025,.063,.155),h);
- let delta=length(v-s.xyz);
- let glow=uniforms.style.z*(exp(-delta*5.0)*.58+.78*exp(-delta*18.0));
- let sun=1.0-smoothstep(.023,.027,delta);
- let haze=mix(night,blue,day);
- let hills=.025*sin(v.x*14.0+v.z*5.0)+.012*sin(v.x*38.0+v.z*7.0)+.004*sin(v.z*87.0+v.x*83.0);
- let ridge=1.0-smoothstep(.012+hills,.021+hills,v.y);
- let scenery=mix(haze,mix(vec3f(.197,.277,.40),vec3f(.64,.71,.61),day),.36*ridge);
- let color=scenery+vec3f(1,.79,.49)*day*(glow+sun);
- fragmentOutputs.color=vec4f(color,1);
+
+fn skyGradient(ray: vec3f, sunHeight: f32, daylight: f32) -> vec3f {
+    // Warm the horizon first. The zenith keeps its blue until night falls.
+    let twilight = 1.0 - smoothstep(0.0, 0.5, sunHeight);
+    let altitude = pow(max(ray.y, 0.0), 0.57);
+    let horizon = mix(vec3f(0.94, 0.95, 0.82), vec3f(1, 0.70, 0.45), twilight);
+    let daySky = mix(horizon, vec3f(0.23, 0.60, 0.83), altitude);
+    let nightSky = mix(vec3f(0.17, 0.235, 0.36), vec3f(0.025, 0.063, 0.155), altitude);
+
+    return mix(nightSky, daySky, daylight);
+}
+
+fn ridgeMask(ray: vec3f) -> f32 {
+    // Layer three frequencies to break up the distant silhouette.
+    let hills = 0.025 * sin(ray.x * 14.0 + ray.z * 5.0)
+        + 0.012 * sin(ray.x * 38.0 + ray.z * 7.0)
+        + 0.004 * sin(ray.z * 87.0 + ray.x * 83.0);
+
+    return 1.0 - smoothstep(0.012 + hills, 0.021 + hills, ray.y);
+}
+
+@fragment
+fn main(input: FragmentInputs) -> FragmentOutputs {
+    let ray = normalize(fragmentInputs.ray);
+    let sun = uniforms.solar.xyz;
+    let daylight = uniforms.solar.w;
+
+    let sky = skyGradient(ray, sun.y, daylight);
+    let hills = mix(vec3f(0.197, 0.277, 0.40), vec3f(0.64, 0.71, 0.61), daylight);
+    let landscape = mix(sky, hills, 0.36 * ridgeMask(ray));
+
+    // Angular separation controls both the sharp disk and its wider halo.
+    let separation = length(ray - sun);
+    let glow = uniforms.style.z * (
+        exp(-separation * 5.0) * 0.58 + 0.78 * exp(-separation * 18.0)
+    );
+    let disk = 1.0 - smoothstep(0.023, 0.027, separation);
+    let sunlight = vec3f(1, 0.79, 0.49) * daylight * (glow + disk);
+
+    fragmentOutputs.color = vec4f(landscape + sunlight, 1);
 }

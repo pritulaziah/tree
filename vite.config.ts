@@ -1,5 +1,7 @@
 import { defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
+
+// Keep browser timing comparable across display scales and background tabs.
 const chromium = {
   enabled: true,
   screenshotFailures: false,
@@ -16,6 +18,7 @@ const chromium = {
   }),
   instances: [{ browser: "chromium" as const }],
 };
+
 export default defineConfig({
   build: {
     rolldownOptions: {
@@ -23,8 +26,9 @@ export default defineConfig({
         if (
           warn.code === "MODULE_LEVEL_DIRECTIVE" &&
           warn.message.includes("use client")
-        )
+        ) {
           return;
+        }
         log(warn);
       },
     },
@@ -48,6 +52,7 @@ export default defineConfig({
         test: {
           name: "reference",
           include: ["tests/reference.browser.ts"],
+          // Reference runs use a fixed render size and include long real-time trials.
           browser: {
             ...chromium,
             instances: [{ browser: "chromium" }],

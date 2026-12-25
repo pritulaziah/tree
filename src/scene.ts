@@ -8,8 +8,11 @@ import { StorageBuffer } from "@babylonjs/core/Buffers/storageBuffer";
 import probe from "./gpu/probe.wgsl?raw";
 
 export function requireCompute(ok: boolean) {
-  if (!ok) throw new Error("WebGPU is required");
+  if (!ok) {
+    throw new Error("WebGPU is required");
+  }
 }
+
 export async function openScene(canvas: HTMLCanvasElement): Promise<Scene> {
   requireCompute(!!navigator.gpu);
   const engine = new WebGPUEngine(canvas, {
@@ -17,6 +20,7 @@ export async function openScene(canvas: HTMLCanvasElement): Promise<Scene> {
     antialias: true,
     doNotHandleContextLost: true,
   });
+
   try {
     await engine.initAsync();
     engine.useReverseDepthBuffer = true;
@@ -24,12 +28,16 @@ export async function openScene(canvas: HTMLCanvasElement): Promise<Scene> {
       engine.getCaps().supportComputeShaders &&
         engine._device.limits.maxStorageBuffersPerShaderStage >= 8,
     );
+
+    // Prove that storage writes and readback work before starting the clock.
     const shader = new ComputeShader(
       "probe",
       engine,
       { computeSource: probe },
       { bindingsMapping: { record: { group: 0, binding: 0 } } },
     );
+
+    // Match probe.wgsl: one unsigned integer followed by a float in the same record.
     const data = new Uint32Array([6, 0, 0, 0]);
     new Float32Array(data.buffer)[1] = 1.5;
     const buffer = new StorageBuffer(engine, 16);
@@ -41,6 +49,7 @@ export async function openScene(canvas: HTMLCanvasElement): Promise<Scene> {
     requireCompute(
       data[0] === 7 && new Float32Array(data.buffer)[1] === 3 && data[3] === 4,
     );
+
     const scene = new Scene(engine);
     scene.useRightHandedSystem = true;
     const camera = new ArcRotateCamera(
@@ -51,6 +60,8 @@ export async function openScene(canvas: HTMLCanvasElement): Promise<Scene> {
       new Vector3(0, 0.08, 0),
       scene,
     );
+
+    // Use relative zoom steps so both a seedling and a mature tree are navigable.
     camera.minZ = 0.005;
     camera.maxZ = 500;
     camera.lowerRadiusLimit = 0.08;

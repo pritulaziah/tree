@@ -1,30 +1,68 @@
-@group(0) @binding(1) var<storage,read> positions:array<vec4f>;
-@group(0) @binding(2) var<storage,read> axes:array<vec4f>;
-@group(0) @binding(3) var<storage,read> density:array<f32>;
-@group(0) @binding(4) var<storage,read_write> exposure:array<vec4f>;
-fn light(p:vec3f)->f32{
- var shade=0.0;
- if(params[2].y>0.0 && params[0].w>0.0){
- var prev=index(p);
- for(var k=1;k<84;k++){
- let j=index(p+params[0].xyz*(f32(k)*params[2].x));
- if(j>=110592u){break;}
- if(j!=prev){shade+=density[j];prev=j;}
- if(shade>6.0){break;}
- }}
- return min(1.0,params[0].w*(0.09+0.91*exp(-1.25*shade)));
+@group(0) @binding(1) var<storage, read> positions: array<vec4f>;
+@group(0) @binding(2) var<storage, read> axes: array<vec4f>;
+@group(0) @binding(3) var<storage, read> density: array<f32>;
+@group(0) @binding(4) var<storage, read_write> exposure: array<vec4f>;
+
+fn lightAt(position: vec3f) -> f32 {
+    var shade = 0.0;
+
+    if (params.selfShading > 0.0 && params.sun.w > 0.0) {
+        // Skip the starting cell so a leaf cannot block its own light.
+        var previousCell = cellIndex(position);
+
+        // 84 steps span the diagonal of a 48-cell cube. Stop earlier when
+        // almost all direct light has already been absorbed.
+        for (var stepIndex = 1; stepIndex < 84; stepIndex++) {
+            let distanceToSample = f32(stepIndex) * params.cellSize;
+            let cell = cellIndex(position + params.sun.xyz * distanceToSample);
+            if (cell >= OUTSIDE_GRID) {
+                break;
+            }
+
+            if (cell != previousCell) {
+                shade += density[cell];
+                previousCell = cell;
+            }
+
+            if (shade > 6.0) {
+                break;
+            }
+        }
+    }
+
+    // Keep a small diffuse component under dense foliage during the day.
+    return min(1.0, params.sun.w * (0.09 + 0.91 * exp(-1.25 * shade)));
 }
-@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) tid:vec3u){
- let i=tid.x;
- if(i>=u32(params[1].x+params[1].y)){return;}
- let pos=positions[i];
- let p=pos.xyz;
- let E=light(p);
- if(i>=u32(params[1].x)){
- exposure[i]=vec4f(0,0,0,E*pos.w*(0.35+0.65*abs(dot(axes[i].xyz,params[0].xyz))));
- return;
- }
- let d=vec3f(params[2].x,0,0);
- let grad=vec3f(light(p+d.xyz)-light(p-d.xyz),light(p+d.yxz)-light(p-d.yxz),light(p+d.yzx)-light(p-d.yzx));
- exposure[i]=vec4f(grad+params[0].xyz*E,E);
+
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) thread: vec3u) {
+    let slot = thread.x;
+    if (slot >= u32(params.counts.x + params.counts.y)) {
+        return;
+    }
+
+    let position = positions[slot].xyz;
+    let light = lightAt(position);
+
+    if (slot >= u32(params.counts.x)) {
+        // Both faces of a leaf can collect light. Reserve w for its income.
+        let area = positions[slot].w;
+        let facing = abs(dot(axes[slot].xyz, params.sun.xyz));
+        let income = light * area * (0.35 + 0.65 * facing);
+        exposure[slot] = vec4f(0, 0, 0, income);
+        return;
+    }
+
+    // Buds compare opposite neighbors on each axis. Direct sun still gives
+    // them a heading when all six samples have equal brightness.
+    let dx = vec3f(params.cellSize, 0, 0);
+    let dy = vec3f(0, params.cellSize, 0);
+    let dz = vec3f(0, 0, params.cellSize);
+    let gradient = vec3f(
+        lightAt(position + dx) - lightAt(position - dx),
+        lightAt(position + dy) - lightAt(position - dy),
+        lightAt(position + dz) - lightAt(position - dz),
+    );
+
+    exposure[slot] = vec4f(gradient + params.sun.xyz * light, light);
 }

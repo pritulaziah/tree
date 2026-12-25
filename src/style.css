@@ -4,6 +4,7 @@ body {
   color: #f9faed;
   font: 15px/1.5 system-ui;
 }
+
 canvas {
   display: block;
   width: 100%;
@@ -11,6 +12,7 @@ canvas {
   outline: none;
   touch-action: none;
 }
+
 #message {
   position: fixed;
   top: 50%;
@@ -21,6 +23,7 @@ canvas {
   border-radius: 12px;
   box-shadow: 0 15px 90px #0003;
 }
+
 #message button {
   padding: 0.6em 1.6em;
   border: none;

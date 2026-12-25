@@ -6,21 +6,28 @@ import { Vector4 } from "@babylonjs/core/Maths/math.vector";
 import { createMaterials } from "./materials";
 import type { Snapshot } from "../controller";
 import { advanceSun } from "../sun";
+
 export function createEnvironment(scene: Scene) {
-  const mats = scene.metadata?.materials ?? createMaterials(scene);
-  scene.metadata = { materials: mats };
+  const materials = scene.metadata?.materials ?? createMaterials(scene);
+  scene.metadata = { materials };
+
   const sky = CreateSphere("Sky", { diameter: 490, segments: 24 }, scene);
-  sky.material = mats.sky;
+  sky.material = materials.sky;
   sky.alwaysSelectAsActiveMesh = true;
+
   const meadow = CreateGround("Ground", { width: 120, height: 120 }, scene);
-  meadow.material = mats.ground;
-  const cam = scene.activeCamera as ArcRotateCamera;
-  let manual = false,
-    brightness = 1;
+  meadow.material = materials.ground;
+
+  // A click alone should not leave the camera fixed at seedling height.
+  const camera = scene.activeCamera as ArcRotateCamera;
+  let manualFraming = false;
+  let brightness = 1;
   const canvas = scene.getEngine().getRenderingCanvas()!;
-  const takeControl = () => (manual = true);
+  const takeControl = () => (manualFraming = true);
   const drag = (event: PointerEvent) => {
-    if (event.buttons) takeControl();
+    if (event.buttons) {
+      takeControl();
+    }
   };
   canvas.addEventListener("pointermove", drag);
   canvas.addEventListener("wheel", takeControl);
@@ -28,50 +35,72 @@ export function createEnvironment(scene: Scene) {
     canvas.removeEventListener("pointermove", drag);
     canvas.removeEventListener("wheel", takeControl);
   });
-  cam.upperBetaLimit = Math.PI / 2 + 0.04;
-  return (a: Snapshot) => {
-    const cfg = a.settings;
+
+  camera.upperBetaLimit = Math.PI / 2 + 0.04;
+
+  return (state: Snapshot) => {
+    const settings = state.settings;
+
+    // Preview manual edits while paused without advancing biological time.
     const sun =
-      a.status === "Paused" && cfg.mode === "Static"
-        ? advanceSun(a.sun, cfg)
-        : a.sun;
+      state.status === "Paused" && settings.mode === "Static"
+        ? advanceSun(state.sun, settings)
+        : state.sun;
+
+    // Smooth only the displayed brightness during rapid day/night cycles.
     const day = Math.min(1, sun.direct);
-    const smooth =
-      a.status === "Advancing" || (cfg.speed > 5 && a.status !== "Paused");
-    brightness += (day - brightness) * (smooth ? 0.035 : 1);
+    const smoothBrightness =
+      state.status === "Advancing" ||
+      (settings.speed > 5 && state.status !== "Paused");
+    brightness += (day - brightness) * (smoothBrightness ? 0.035 : 1);
     scene.metadata.daylight = brightness;
-    const v = sun.direction;
-    const solar = new Vector4(v.x, v.y, v.z, brightness);
-    const style = new Vector4(
-      cfg.bark,
-      cfg.translucency,
-      cfg.glow,
-      +cfg.exposure,
+
+    const direction = sun.direction;
+    const solar = new Vector4(
+      direction.x,
+      direction.y,
+      direction.z,
+      brightness,
     );
-    let height = 0.14,
-      spread = 0;
-    for (const s of a.tree.segments) {
-      height = Math.max(height, s.tip.y);
-      spread = Math.max(spread, Math.abs(s.tip.x), Math.abs(s.tip.z));
+    const style = new Vector4(
+      settings.bark,
+      settings.translucency,
+      settings.glow,
+      +settings.exposure,
+    );
+
+    let height = 0.14;
+    let spread = 0;
+    for (const segment of state.tree.segments) {
+      height = Math.max(height, segment.tip.y);
+      spread = Math.max(
+        spread,
+        Math.abs(segment.tip.x),
+        Math.abs(segment.tip.z),
+      );
     }
-    if (!manual) {
-      const aspect = scene.getEngine().getAspectRatio(cam);
-      const r = Math.max(
+
+    // Fit both the height and horizontal spread until the first drag or zoom.
+    if (!manualFraming) {
+      const aspect = scene.getEngine().getAspectRatio(camera);
+      const targetRadius = Math.max(
         0.5,
         1.62 * (height + 0.1),
         (3.2 * (spread + 0.08)) / aspect,
       );
-      const k = a.tree.tick === 0 || a.status === "Paused" ? 1 : 0.06;
-      cam.radius += (r - cam.radius) * k;
-      cam.target.y += (height * 0.55 - cam.target.y) * k;
+      const framingBlend =
+        state.tree.tick === 0 || state.status === "Paused" ? 1 : 0.06;
+      camera.radius += (targetRadius - camera.radius) * framingBlend;
+      camera.target.y += (height * 0.55 - camera.target.y) * framingBlend;
     }
-    for (const mat of Object.values(mats) as ReturnType<
+
+    for (const material of Object.values(materials) as ReturnType<
       typeof createMaterials
     >["wood"][]) {
-      mat.setVector4("solar", solar);
-      mat.setVector4("style", style);
-      mat.setFloat("scale", height);
-      mat.setVector3("cameraPosition", cam.position);
+      material.setVector4("solar", solar);
+      material.setVector4("style", style);
+      material.setFloat("scale", height);
+      material.setVector3("cameraPosition", camera.position);
     }
   };
 }

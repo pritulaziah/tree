@@ -5,10 +5,14 @@ import { refill } from "./space";
 import { grow } from "./growth";
 import { sample, type DisplayFields } from "./gpu/steering";
 import type { Fields } from "./gpu/fields";
+import { TICK_MS, TICKS_PER_YEAR } from "./time";
+
 export type Command =
   | { type: "Pause" | "Resume" | "Step" | "Reset" | "Randomize" | "Cancel" }
   | { type: "Edit"; values: Partial<Settings> }
-  | { type: "Advance" | "Speed"; value: number };
+  | { type: "Advance"; value: number }
+  | { type: "Speed"; value: number };
+
 export interface Snapshot {
   previous: Tree;
   tree: Tree;
@@ -20,19 +24,21 @@ export interface Snapshot {
   error: string;
   display: DisplayFields | null;
 }
+
 export class Controller {
   metrics = { fps: 0, speed: 0, lagging: false };
   cpuMs = 0;
   readonly state: Snapshot;
   private listeners = new Set<(state: Snapshot) => void>();
   private previousTime?: number;
-  private lag = 0;
+  private lagMs = 0;
   private busy = false;
   private stopped = false;
-  private single = false;
+  private stepRequested = false;
   private pointsKey = "";
   private lastYield = 0;
   readonly history: { tick: number; command: Command }[] = [];
+
   constructor(
     readonly fields: Fields,
     settings: Settings,
@@ -50,165 +56,238 @@ export class Controller {
       display: null,
     };
   }
-  subscribe(fn: (s: Snapshot) => void) {
-    this.listeners.add(fn);
+
+  subscribe(listener: (state: Snapshot) => void) {
+    this.listeners.add(listener);
     return () => {
-      this.listeners.delete(fn);
+      this.listeners.delete(listener);
     };
   }
+
   private emit() {
-    for (const fn of this.listeners) fn(this.state);
+    for (const listener of this.listeners) {
+      listener(this.state);
+    }
   }
+
   suspend() {
+    // Ignore wall time spent in a hidden tab or paused between frames.
     this.previousTime = undefined;
   }
+
   invalidate() {
     this.stopped = true;
     this.listeners.clear();
   }
-  frame(ms: number) {
-    const dt = ms - (this.previousTime ?? ms);
-    this.previousTime = ms;
+
+  frame(nowMs: number) {
+    const elapsedMs = nowMs - (this.previousTime ?? nowMs);
+    this.previousTime = nowMs;
+
     if (this.state.status === "Running") {
-      this.lag += Math.max(0, dt) * this.state.settings.speed;
+      this.lagMs += Math.max(0, elapsedMs) * this.state.settings.speed;
+
       // Only a new committed revision can restart interpolation.
       this.state.fraction = Math.max(
         this.state.fraction,
-        Math.min(1, this.lag / 100),
+        Math.min(1, this.lagMs / TICK_MS),
       );
-      this.pump();
+      this.scheduleTick();
     }
   }
+
   send(command: Command) {
-    const a = this.state;
-    if (this.stopped) return;
-    a.error = "";
+    const state = this.state;
+    if (this.stopped) {
+      return;
+    }
+
+    state.error = "";
     const type = command.type;
     if (type === "Reset" || type === "Randomize") {
-      if (type === "Randomize")
-        a.settings = {
-          ...a.settings,
-          seed: crypto.getRandomValues(new Uint32Array(1))[0],
-        };
-      a.previous = a.tree = initialTree(a.settings.seed, a.tree.runId + 1);
-      a.display = null;
-      a.sun = dawn;
-      a.target = 0;
-      a.fraction = 1;
-      this.lag = 0;
-      this.single = false;
-      this.pointsKey = "";
-      this.history.length = 0;
-      this.suspend();
-      a.status = "Running";
+      this.reset(type === "Randomize");
     } else if (command.type === "Edit" || command.type === "Speed") {
-      const next = {
-        ...a.settings,
-        ...(command.type === "Edit"
-          ? command.values
-          : { speed: command.value }),
-      };
-      if (
-        !(next.kill > 0 && next.radius > next.kill) ||
-        Object.values(next).some(
-          (x) => typeof x === "number" && !Number.isFinite(x),
-        )
-      )
+      if (!this.applySettings(command)) {
         return;
-      if (next.mode === "Static" && a.settings.mode !== "Static") {
-        next.elevation = (Math.asin(a.sun.direction.y) * 180) / Math.PI;
-        next.azimuth =
-          ((Math.atan2(a.sun.direction.x, -a.sun.direction.z) * 180) / Math.PI +
-            360) %
-          360;
       }
-      a.settings = next;
-      this.history.push({ tick: a.tree.tick + (this.busy ? 2 : 1), command });
     } else if (type === "Pause" || type === "Cancel") {
-      a.status = this.busy ? "Pausing" : "Paused";
-      a.target = 0;
-      a.fraction = 1;
+      state.status = this.busy ? "Pausing" : "Paused";
+      state.target = 0;
+      state.fraction = 1;
     } else if (type === "Resume") {
-      a.status = "Running";
-      a.target = 0;
+      state.status = "Running";
+      state.target = 0;
       this.suspend();
-    } else if (type === "Step" && a.status === "Paused" && !this.busy) {
-      this.single = true;
+    } else if (type === "Step" && state.status === "Paused" && !this.busy) {
+      this.stepRequested = true;
     } else if (command.type === "Advance") {
-      const target = Math.ceil(command.value * 75 - 1e-9);
-      if (!Number.isSafeInteger(target) || target <= a.tree.tick)
-        a.error = "Choose a future age or reset the tree.";
-      else {
-        a.target = target;
-        a.status = "Advancing";
-        this.lag = 0;
+      // Avoid an extra tick when a model year rounds just above an integer boundary.
+      const target = Math.ceil(command.value * TICKS_PER_YEAR - 1e-9);
+      if (!Number.isSafeInteger(target) || target <= state.tree.tick) {
+        state.error = "Choose a future age or reset the tree.";
+      } else {
+        state.target = target;
+        state.status = "Advancing";
+        this.lagMs = 0;
       }
     }
+
     this.emit();
-    this.pump();
+    this.scheduleTick();
   }
-  private pump() {
-    const a = this.state;
+
+  private reset(randomize: boolean) {
+    const state = this.state;
+    if (randomize) {
+      state.settings = {
+        ...state.settings,
+        seed: crypto.getRandomValues(new Uint32Array(1))[0],
+      };
+    }
+
+    state.previous = state.tree = initialTree(
+      state.settings.seed,
+      state.tree.runId + 1,
+    );
+    state.display = null;
+    state.sun = dawn;
+    state.target = 0;
+    state.fraction = 1;
+
+    this.lagMs = 0;
+    this.stepRequested = false;
+    this.pointsKey = "";
+    this.history.length = 0;
+    this.suspend();
+    state.status = "Running";
+  }
+
+  private applySettings(command: Extract<Command, { type: "Edit" | "Speed" }>) {
+    const state = this.state;
+    const next = {
+      ...state.settings,
+      ...(command.type === "Edit" ? command.values : { speed: command.value }),
+    };
+
     if (
-      this.stopped ||
-      this.busy ||
-      !(
-        this.single ||
-        a.status === "Advancing" ||
-        (a.status === "Running" && this.lag >= 99.999999)
+      !(next.kill > 0 && next.radius > next.kill) ||
+      Object.values(next).some(
+        (value) => typeof value === "number" && !Number.isFinite(value),
       )
-    )
+    ) {
+      return false;
+    }
+
+    // Freeze the direction currently on screen when switching to manual light.
+    if (next.mode === "Static" && state.settings.mode !== "Static") {
+      next.elevation = (Math.asin(state.sun.direction.y) * 180) / Math.PI;
+      next.azimuth =
+        ((Math.atan2(state.sun.direction.x, -state.sun.direction.z) * 180) /
+          Math.PI +
+          360) %
+        360;
+    }
+
+    state.settings = next;
+
+    // A submitted tick already owns its settings. Edits apply to the next free tick.
+    this.history.push({
+      tick: state.tree.tick + (this.busy ? 2 : 1),
+      command,
+    });
+
+    return true;
+  }
+
+  private scheduleTick() {
+    const state = this.state;
+
+    // A tick depends on the previous readback, even during fast-forward.
+    if (this.stopped || this.busy) {
       return;
-    if (a.status === "Running") this.lag = Math.max(0, this.lag - 100);
+    }
+
+    const tickDue =
+      state.status === "Running" && this.lagMs >= TICK_MS - 0.000001;
+    if (!this.stepRequested && state.status !== "Advancing" && !tickDue) {
+      return;
+    }
+
+    if (state.status === "Running") {
+      this.lagMs = Math.max(0, this.lagMs - TICK_MS);
+    }
+
     this.busy = true;
     void this.advance();
   }
+
   private async advance() {
-    const a = this.state,
-      { tree, settings } = a;
+    const state = this.state;
+    const { tree, settings } = state;
+
     try {
-      const sun = advanceSun(a.sun, settings);
-      const key = [
+      const sun = advanceSun(state.sun, settings);
+
+      // Keep attractors stable until a new year, topology change or spatial edit.
+      const cacheKey = [
         tree.segments.length,
-        Math.floor(tree.tick / 75),
+        Math.floor(tree.tick / TICKS_PER_YEAR),
         settings.density,
         settings.radius,
         settings.kill,
       ].join();
       const points =
-        key === this.pointsKey ? tree.points : refill(tree, settings);
+        cacheKey === this.pointsKey ? tree.points : refill(tree, settings);
+
       const input = { ...tree, points };
       const summary = await sample(this.fields, input, sun, settings);
-      if (tree !== a.tree || this.stopped) return;
+
+      // Reset or device loss can invalidate the tree during GPU readback.
+      if (tree !== state.tree || this.stopped) {
+        return;
+      }
+
       const start = performance.now();
       const next = grow(input, summary, sun, settings);
       this.cpuMs = performance.now() - start;
-      this.pointsKey = key;
-      a.previous = tree;
-      a.tree = next;
-      a.sun = sun;
-      a.display = summary.display ?? null;
-      if (this.single || a.status === "Pausing" || next.tick === a.target) {
-        a.status = "Paused";
-        a.target = 0;
-        this.single = false;
+
+      // Publish geometry, sunlight and debug data as a single revision.
+      this.pointsKey = cacheKey;
+      state.previous = tree;
+      state.tree = next;
+      state.sun = sun;
+      state.display = summary.display ?? null;
+
+      if (
+        this.stepRequested ||
+        state.status === "Pausing" ||
+        next.tick === state.target
+      ) {
+        state.status = "Paused";
+        state.target = 0;
+        this.stepRequested = false;
       }
-      a.fraction = a.status === "Running" ? Math.min(1, this.lag / 100) : 1;
-    } catch (e) {
-      console.error(e);
-      if (tree === a.tree) {
-        a.status = "Paused";
-        a.error = e instanceof Error ? e.message : String(e);
-        a.target = 0;
-        this.single = false;
+      state.fraction =
+        state.status === "Running" ? Math.min(1, this.lagMs / TICK_MS) : 1;
+    } catch (error) {
+      console.error(error);
+      if (tree === state.tree) {
+        state.status = "Paused";
+        state.error = error instanceof Error ? error.message : String(error);
+        state.target = 0;
+        this.stepRequested = false;
       }
     } finally {
       this.busy = false;
       this.emit();
+
+      // Give the browser a chance to paint and accept input during long advances.
       if (performance.now() - this.lastYield > 16) {
         this.lastYield = performance.now();
-        setTimeout(() => this.pump(), 0);
-      } else this.pump();
+        setTimeout(() => this.scheduleTick(), 0);
+      } else {
+        this.scheduleTick();
+      }
     }
   }
 }

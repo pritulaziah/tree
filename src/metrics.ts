@@ -1,5 +1,8 @@
 import type { Snapshot } from "./controller";
+import { TICK_MS } from "./time";
+
 export type Metrics = { fps: number; speed: number; lagging: boolean };
+
 type WindowState = Metrics & {
   started: number;
   frames: number;
@@ -7,11 +10,17 @@ type WindowState = Metrics & {
   run: number;
   last: number;
 };
+// A snapshot is reused for one controller. Reset the window when its run changes.
 const samples = new WeakMap<Snapshot, WindowState>();
+
 export function recordFrame(nowMs: number, state: Snapshot): Metrics {
-  let w = samples.get(state);
-  if (!w || w.run !== state.tree.runId || nowMs < w.last) {
-    w = {
+  let windowStats = samples.get(state);
+  if (
+    !windowStats ||
+    windowStats.run !== state.tree.runId ||
+    nowMs < windowStats.last
+  ) {
+    windowStats = {
       run: state.tree.runId,
       started: nowMs,
       frames: 0,
@@ -21,19 +30,25 @@ export function recordFrame(nowMs: number, state: Snapshot): Metrics {
       lagging: false,
       last: nowMs,
     };
-    samples.set(state, w);
+    samples.set(state, windowStats);
   }
-  w.frames++;
-  w.last = nowMs;
-  const elapsed = nowMs - w.started;
-  if (elapsed >= 2000) {
-    w.speed = ((state.tree.tick - w.tick) * 100) / elapsed;
-    w.fps = (1000 * w.frames) / elapsed;
-    w.lagging =
-      state.status === "Running" && w.speed < state.settings.speed * 0.8;
-    w.started = nowMs;
-    w.tick = state.tree.tick;
-    w.frames = 0;
+
+  windowStats.frames++;
+  windowStats.last = nowMs;
+  const elapsedMs = nowMs - windowStats.started;
+
+  // Measure committed ticks over two seconds to smooth short readback stalls.
+  if (elapsedMs >= 2000) {
+    windowStats.speed =
+      ((state.tree.tick - windowStats.tick) * TICK_MS) / elapsedMs;
+    windowStats.fps = (1000 * windowStats.frames) / elapsedMs;
+    windowStats.lagging =
+      state.status === "Running" &&
+      windowStats.speed < state.settings.speed * 0.8;
+    windowStats.started = nowMs;
+    windowStats.tick = state.tree.tick;
+    windowStats.frames = 0;
   }
-  return w;
+
+  return windowStats;
 }

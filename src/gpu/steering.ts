@@ -1,4 +1,4 @@
-import { V, type Tree } from "../model";
+import { Vector3, type Tree } from "../model";
 import type { Settings } from "../maple";
 import type { Sun } from "../sun";
 import type { Fields } from "./fields";
@@ -14,33 +14,44 @@ export type DisplayFields = Readonly<{
   values: Float32Array;
   gpu: ReturnType<Fields["publish"]>;
 }>;
+
 export type Summary = {
   display?: DisplayFields;
   runId: number;
   tick: number;
   revision: number;
-  buds: { id: number; axis: V; exposure: number; demand: number }[];
+  buds: { id: number; axis: Vector3; exposure: number; demand: number }[];
   income: number[];
 };
+
 export async function sample(
-  f: Fields,
-  t: Tree,
+  fields: Fields,
+  tree: Tree,
   sun: Sun,
-  s: Settings,
+  settings: Settings,
 ): Promise<Summary> {
-  await f.dispatch(t, sun, s);
-  const b = f.buds.length,
-    p = t.points.length,
-    m = t.segments.length;
-  const points = new Float32Array(Math.max(4, p * 4));
-  t.points.forEach((v, i) => v.position.toArray(points, 4 * i));
-  f.buffer("points", points.length).update(points);
-  f.buffer("owners", p);
-  f.buffer("freeSpace", 4 * b);
-  const lanes = 8 * b + 4 * m;
-  f.buffer("summary", lanes);
-  await f.pass("ownership", ownership, ["positions", "points", "owners"], p);
-  await f.pass(
+  await fields.dispatch(tree, sun, settings);
+  const budCount = fields.buds.length;
+  const pointCount = tree.points.length;
+  const segmentCount = tree.segments.length;
+
+  const points = new Float32Array(Math.max(4, pointCount * 4));
+  tree.points.forEach((point, i) => point.position.toArray(points, 4 * i));
+  fields.buffer("points", points.length).update(points);
+  fields.buffer("owners", pointCount);
+  fields.buffer("freeSpace", 4 * budCount);
+
+  // Two vec4s per bud (direction, exposure and demand), then one per segment.
+  const summaryLanes = 8 * budCount + 4 * segmentCount;
+  fields.buffer("summary", summaryLanes);
+
+  await fields.pass(
+    "ownership",
+    ownership,
+    ["positions", "points", "owners"],
+    pointCount,
+  );
+  await fields.pass(
     "reduction",
     reduction,
     [
@@ -52,34 +63,38 @@ export async function sample(
       "freeSpace",
       "summary",
     ],
-    b + m,
+    budCount + segmentCount,
   );
-  await f.pass(
+  await fields.pass(
     "direction",
     direction,
     ["axes", "exposure", "freeSpace", "summary"],
-    b,
+    budCount,
   );
-  const packed = await f.read("summary", lanes);
+
+  // Keep the dense slot map with its readback. Stable bud IDs can outlive
+  // several different layouts as buds are spent or become dormant.
+  const packed = await fields.read("summary", summaryLanes);
   const display = {
-    runId: t.runId,
-    sampled: t.revision,
-    committed: t.revision + 1,
-    slots: new Map(f.buds.map((b, i) => [b.id, i])),
+    runId: tree.runId,
+    sampled: tree.revision,
+    committed: tree.revision + 1,
+    slots: new Map(fields.buds.map((bud, i) => [bud.id, i])),
     values: packed,
-    gpu: f.publish(),
+    gpu: fields.publish(),
   };
+
   return {
     display,
-    runId: t.runId,
-    tick: t.tick,
-    revision: t.revision,
-    buds: f.buds.map(({ id }, i) => ({
+    runId: tree.runId,
+    tick: tree.tick,
+    revision: tree.revision,
+    buds: fields.buds.map(({ id }, i) => ({
       id,
-      axis: V.FromArray(packed, 8 * i),
+      axis: Vector3.FromArray(packed, 8 * i),
       exposure: packed[8 * i + 3],
       demand: packed[8 * i + 4],
     })),
-    income: t.segments.map((_, i) => packed[8 * b + 4 * i]),
+    income: tree.segments.map((_, i) => packed[8 * budCount + 4 * i]),
   };
 }

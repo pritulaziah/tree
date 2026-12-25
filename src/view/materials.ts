@@ -5,17 +5,19 @@ import "@babylonjs/core/ShadersWGSL/ShadersInclude/instancesDeclaration";
 import "@babylonjs/core/ShadersWGSL/ShadersInclude/instancesVertex";
 import vertex from "./surface.vertex.wgsl?raw";
 import fragment from "./surface.fragment.wgsl?raw";
-import skyVert from "./sky.vertex.wgsl?raw";
-import skyFrag from "./sky.fragment.wgsl?raw";
+import skyVertex from "./sky.vertex.wgsl?raw";
+import skyFragment from "./sky.fragment.wgsl?raw";
 
 export function createMaterials(scene: Scene) {
+  // Share vertex transforms between the visible geometry and its ground projection.
+
   function create(name: string, define: string, sky = false) {
-    const m = new ShaderMaterial(
+    const material = new ShaderMaterial(
       name,
       scene,
       {
-        vertexSource: sky ? skyVert : vertex,
-        fragmentSource: sky ? skyFrag : fragment,
+        vertexSource: sky ? skyVertex : vertex,
+        fragmentSource: sky ? skyFragment : fragment,
       },
       {
         shaderLanguage: ShaderLanguage.WGSL,
@@ -39,10 +41,13 @@ export function createMaterials(scene: Scene) {
         defines: ["#define " + define],
       },
     );
-    m.backFaceCulling = false;
-    m.setFloat("shadow", 0);
-    return m;
+
+    // Thin leaf blades must remain visible from either side.
+    material.backFaceCulling = false;
+    material.setFloat("shadow", 0);
+    return material;
   }
+
   return {
     wood: create("Maple bark", "WOOD"),
     leaf: create("Maple leaves", "LEAF"),

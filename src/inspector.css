@@ -1,0 +1,101 @@
+.maple {
+  overflow-y: auto;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 16px;
+  font: 13px/1.5 system-ui;
+  font-variant-numeric: tabular-nums;
+}
+
+.maple h2 {
+  margin: 0;
+  font:
+    500 27px/1.4 Georgia,
+    serif;
+}
+
+.maple small {
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  opacity: 0.72;
+  font-size: 10px;
+}
+
+.maple summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 11px 0;
+}
+
+.maple details {
+  border-top: 1px solid #8884;
+  padding-bottom: 6px;
+}
+
+.maple label,
+.maple .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 4px 0;
+}
+
+.maple .row > * {
+  flex: 1;
+}
+
+.maple input,
+.maple button,
+.maple select {
+  font: inherit;
+  color: inherit;
+  accent-color: #97b889;
+  cursor: pointer;
+}
+
+.maple input[type="range"] {
+  width: 36%;
+  margin-left: auto;
+}
+
+.maple output {
+  min-width: 33px;
+  text-align: right;
+}
+
+.maple input[type="number"],
+.maple select,
+.maple button {
+  border-radius: 5px;
+  border: 1px solid #8884;
+  padding: 5px 8px;
+  background: #8881;
+  max-width: 115px;
+}
+
+.maple option {
+  color: #243028;
+  background: #fff;
+}
+
+.maple button:hover {
+  background: #8a87;
+}
+
+.maple button:disabled {
+  opacity: 0.45;
+}
+
+.maple .row button:first-child {
+  background: #426648;
+  color: white;
+}
+
+.maple .readout {
+  background: #8a83;
+  padding: 12px;
+  margin: 12px 0;
+  border-radius: 7px;
+}

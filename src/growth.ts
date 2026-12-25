@@ -1,5 +1,5 @@
 import {
-  V,
+  Vector3,
   validate,
   variation,
   living,
@@ -10,87 +10,166 @@ import {
 import { rad, type Settings } from "./maple";
 import type { Sun } from "./sun";
 import type { Summary } from "./gpu/steering";
+import { TICKS_PER_SECOND } from "./time";
 
-function base(segs: Segment[], s: Segment) {
-  return segs[s.parentId - 1]?.tip ?? V.Zero();
+function segmentBase(segments: Segment[], segment: Segment) {
+  return segments[segment.parentId - 1]?.tip ?? Vector3.Zero();
 }
-function crosses(segments: Segment[], parent: Segment, tip: V) {
-  const axis = tip.subtract(parent.tip);
+
+function intersectsWood(segments: Segment[], parent: Segment, tip: Vector3) {
+  const shoot = tip.subtract(parent.tip);
   if (
     tip.y <= 0 ||
-    V.Dot(
-      axis.normalizeToNew(),
-      parent.tip.subtract(base(segments, parent)).normalize(),
+    Vector3.Dot(
+      shoot.normalizeToNew(),
+      parent.tip.subtract(segmentBase(segments, parent)).normalize(),
     ) < -0.6
-  )
+  ) {
     return true;
-  for (const s of segments) {
-    if (s === parent) continue;
-    const start = base(segments, s);
-    const other = s.tip.subtract(start);
-    const delta = parent.tip.subtract(start);
-    const a = axis.lengthSquared(),
-      b = V.Dot(axis, other),
-      c = other.lengthSquared(),
-      d = V.Dot(axis, delta),
-      e = V.Dot(other, delta);
-    const clamp = (x: number) => Math.max(0, Math.min(x, 1));
-    let u = clamp((b * e - c * d) / Math.max(1e-14, a * c - b * b));
-    const v = clamp((e + u * b) / c);
-    u = clamp((v * b - d) / a);
-    if (s.parentId === parent.id) u = 1;
+  }
+
+  // Reject a shoot if its centerline passes inside another branch.
+  for (const neighbor of segments) {
+    if (neighbor === parent) {
+      continue;
+    }
+
+    const start = segmentBase(segments, neighbor);
+    const branch = neighbor.tip.subtract(start);
+    const offset = parent.tip.subtract(start);
+
+    // Closest points on two finite segments. Clamp both parameters to [0, 1].
+    const shootLengthSquared = shoot.lengthSquared();
+    const alignment = Vector3.Dot(shoot, branch);
+    const branchLengthSquared = branch.lengthSquared();
+    const shootProjection = Vector3.Dot(shoot, offset);
+    const branchProjection = Vector3.Dot(branch, offset);
+    const clampFraction = (x: number) => Math.max(0, Math.min(x, 1));
+
+    // Near-parallel axes make the denominator approach zero.
+    let alongShoot = clampFraction(
+      (alignment * branchProjection - branchLengthSquared * shootProjection) /
+        Math.max(
+          1e-14,
+          shootLengthSquared * branchLengthSquared - alignment * alignment,
+        ),
+    );
+    const alongBranch = clampFraction(
+      (branchProjection + alongShoot * alignment) / branchLengthSquared,
+    );
+    alongShoot = clampFraction(
+      (alongBranch * alignment - shootProjection) / shootLengthSquared,
+    );
+
+    // Siblings share a base by construction. Test the new tip instead.
+    if (neighbor.parentId === parent.id) {
+      alongShoot = 1;
+    }
+
     if (
-      delta.add(axis.scale(u)).subtract(other.scale(v)).lengthSquared() <
-      (s.radius + 0.004) ** 2
-    )
+      offset
+        .add(shoot.scale(alongShoot))
+        .subtract(branch.scale(alongBranch))
+        .lengthSquared() <
+      (neighbor.radius + 0.004) ** 2
+    ) {
       return true;
+    }
   }
   return false;
 }
-function extend(t: Tree, b: Bud, axis: V, s: Settings) {
-  const p = t.segments[b.segmentId - 1];
-  const rand = (purpose: number) => variation(t.seed, b.id, t.tick, purpose);
-  const order = p.order + Number(b.lateral);
+
+function extend(tree: Tree, source: Bud, axis: Vector3, settings: Settings) {
+  const parent = tree.segments[source.segmentId - 1];
+  const random = (purpose: number) =>
+    variation(tree.seed, source.id, tree.tick, purpose);
+
+  const order = parent.order + Number(source.lateral);
   const length =
-    s.length * (0.85 + 0.3 * rand(0)) * Math.max(0.62, 1 - order * 0.08);
-  if (V.Dot(axis, p.tip.subtract(base(t.segments, p)).normalize()) < -0.6)
-    return;
-  const direction = axis.clone();
-  if (order === 0) direction.addInPlace(V.Up().scale(2.4)).normalize();
-  else {
-    // Keep a lateral's outward momentum as the leading end turns toward light.
-    const old = b.axis;
-    direction.copyFrom(
-      V.Lerp(old, direction, order === 1 ? 0.13 : 0.29).normalize(),
-    );
-    if (order === 1 && b.lateral) direction.y *= 0.72;
-    direction.normalize();
-    if (order === 1 && !b.lateral) {
-      const out = new V(p.tip.x, 0, p.tip.z).normalize();
-      direction.addInPlace(out.scale(0.075)).normalize();
-    }
-  }
-  const tip = p.tip.add(direction.scale(length));
-  if (crosses(t.segments, p, tip)) {
-    b.credit = 1;
+    settings.length *
+    (0.85 + 0.3 * random(0)) *
+    Math.max(0.62, 1 - order * 0.08);
+
+  if (
+    Vector3.Dot(
+      axis,
+      parent.tip.subtract(segmentBase(tree.segments, parent)).normalize(),
+    ) < -0.6
+  ) {
     return;
   }
-  b.state = "Spent";
-  b.credit -= 1;
-  const angle = p.angle + Math.PI / 2 + 0.19 * (rand(1) - 0.5);
-  const segmentId = t.segments.length + 1;
-  t.segments.push({
+  const direction = shootDirection(source, parent, axis, order);
+  const tip = parent.tip.add(direction.scale(length));
+
+  if (intersectsWood(tree.segments, parent, tip)) {
+    // Keep one extension in reserve so a blocked bud can retry next tick.
+    source.credit = 1;
+    return;
+  }
+
+  source.state = "Spent";
+  source.credit -= 1;
+
+  // Successive pairs of maple buds rotate a quarter turn around the stem.
+  const angle = parent.angle + Math.PI / 2 + 0.19 * (random(1) - 0.5);
+  const segmentId = tree.segments.length + 1;
+  tree.segments.push({
     id: segmentId,
-    parentId: p.id,
+    parentId: parent.id,
     tip,
     radius: 0.003,
-    birthTick: t.tick,
+    birthTick: tree.tick,
     order,
     angle,
   });
-  function bud(axis: V, lateral: boolean) {
-    t.buds.push({
-      id: t.buds.length + 1,
+
+  attachBudsAndLeaves(tree, segmentId, direction, angle, settings, random(2));
+}
+
+function shootDirection(
+  source: Bud,
+  parent: Segment,
+  axis: Vector3,
+  order: number,
+) {
+  const direction = axis.clone();
+
+  // Reinforce the trunk vertically while primary limbs spread away from it.
+  if (order === 0) {
+    direction.addInPlace(Vector3.Up().scale(2.4)).normalize();
+  } else {
+    // Keep a lateral's outward momentum as the leading end turns toward light.
+    const previousAxis = source.axis;
+    direction.copyFrom(
+      Vector3.Lerp(
+        previousAxis,
+        direction,
+        order === 1 ? 0.13 : 0.29,
+      ).normalize(),
+    );
+    if (order === 1 && source.lateral) {
+      direction.y *= 0.72;
+    }
+    direction.normalize();
+    if (order === 1 && !source.lateral) {
+      const outward = new Vector3(parent.tip.x, 0, parent.tip.z).normalize();
+      direction.addInPlace(outward.scale(0.075)).normalize();
+    }
+  }
+  return direction;
+}
+
+function attachBudsAndLeaves(
+  tree: Tree,
+  segmentId: number,
+  direction: Vector3,
+  angle: number,
+  settings: Settings,
+  angleVariation: number,
+) {
+  function addBud(axis: Vector3, lateral: boolean) {
+    tree.buds.push({
+      id: tree.buds.length + 1,
       segmentId,
       axis,
       credit: 0,
@@ -99,48 +178,285 @@ function extend(t: Tree, b: Bud, axis: V, s: Settings) {
       lateral,
     });
   }
-  bud(direction, false);
-  const x = V.Cross(
+
+  addBud(direction, false);
+
+  // Choose a reference axis that is not parallel to the shoot.
+  const tangent = Vector3.Cross(
     direction,
-    Math.abs(direction.z) > 0.95 ? V.Right() : V.Forward(),
+    Math.abs(direction.z) > 0.95 ? Vector3.Right() : Vector3.Forward(),
   ).normalize();
-  const right = x
+  const right = tangent
     .scale(Math.cos(angle))
-    .add(V.Cross(direction, x).scale(Math.sin(angle)));
-  const theta = (s.angle + 6 * (rand(2) - 0.5)) * rad;
+    .add(Vector3.Cross(direction, tangent).scale(Math.sin(angle)));
+  const branchAngle = (settings.angle + 6 * (angleVariation - 0.5)) * rad;
+
   for (const side of [-1, 1]) {
-    bud(
+    addBud(
       direction
-        .scale(Math.cos(theta))
-        .add(right.scale(side * Math.sin(theta)))
+        .scale(Math.cos(branchAngle))
+        .add(right.scale(side * Math.sin(branchAngle)))
         .normalize(),
       true,
     );
-    t.leaves.push({
-      id: t.leaves.length + 1,
+
+    tree.leaves.push({
+      id: tree.leaves.length + 1,
       segmentId,
       side,
       area: 0,
-      normal: V.Up()
+      normal: Vector3.Up()
         .add(right.scale(0.32 * side))
         .normalize(),
     });
   }
 }
+
+// Compute a single budget for the whole tree before any new shoots appear.
+function growthBudget(
+  tree: Tree,
+  summary: Summary,
+  sun: Sun,
+  settings: Settings,
+) {
+  const segmentCount = tree.segments.length;
+  const income = summary.income.reduce((x, y) => x + y, 0) * 1.65;
+
+  // Photosynthesis replenishes the reserve before maintenance is deducted.
+  const reserve = Math.max(
+    0,
+    Math.min(
+      4 + segmentCount * 0.03,
+      tree.reserve + income - segmentCount * 0.0001,
+    ),
+  );
+
+  // Mature trees spend more slowly. At night only stored resources are available.
+  const capacity =
+    (Math.min(1.15, 0.047 + segmentCount * 0.012) * settings.rate) /
+    (1 + Math.max(0, tree.tick - 2650) / 420);
+  const budget = Math.min(
+    reserve,
+    capacity * (sun.daylight > 0 ? 1 : settings.night),
+  );
+
+  return { reserve, budget };
+}
+
+function branchVigor(
+  tree: Tree,
+  parent: Segment,
+  bud: Bud,
+  aboveTrunk: number,
+) {
+  const leaderVigor = 1 / (1 + Math.max(0, aboveTrunk - 1.3) * 3);
+
+  let scaffoldLength = 0;
+  if (parent.order === 1) {
+    let limb = parent;
+    while (limb.order === 1) {
+      scaffoldLength++;
+      limb = tree.segments[limb.parentId - 1];
+    }
+  }
+
+  // After eight segments, redirect a primary limb's resources into forks.
+  const forkProgress = Math.max(0, Math.min(1, (scaffoldLength - 8) / 5));
+
+  if (bud.lateral) {
+    return parent.order === 1 ? 0.2 + forkProgress * 1.25 : 0.35;
+  }
+
+  if (parent.order === 0) {
+    return leaderVigor;
+  }
+
+  return parent.order === 1 ? 2.45 - forkProgress * 2 : 1.23;
+}
+
+function measureDemand(
+  tree: Tree,
+  summary: Summary,
+  sun: Sun,
+  settings: Settings,
+  reserve: number,
+) {
+  const segmentCount = tree.segments.length;
+  const demand = new Float64Array(segmentCount);
+  const leaders = new Set(
+    tree.buds
+      .filter((bud) => living(bud) && !bud.lateral)
+      .map((bud) => bud.segmentId),
+  );
+
+  const weights = summary.buds.map((sample) => {
+    const bud = tree.buds[sample.id - 1];
+    const parent = tree.segments[bud.segmentId - 1];
+
+    if (
+      !living(bud) ||
+      !Number.isFinite(
+        sample.exposure + sample.demand + sample.axis.length(),
+      ) ||
+      sample.exposure < 0 ||
+      sample.exposure > 1 ||
+      sample.demand < 0
+    ) {
+      throw Error("Invalid bud sample");
+    }
+
+    // Only count sustained shade during daylight. A normal night is harmless.
+    if (sun.daylight > 0) {
+      bud.stress =
+        sample.exposure < 0.15 ? bud.stress + 1 : Math.max(0, bud.stress - 2);
+    }
+    if (bud.stress >= settings.cycle * TICKS_PER_SECOND) {
+      bud.state = "Dormant";
+    }
+    if (bud.stress >= settings.cycle * TICKS_PER_SECOND * 3 && !reserve) {
+      bud.state = "Dead";
+    }
+
+    // A terminal bud suppresses its lateral neighbors most on young stems.
+    const suppression =
+      leaders.has(parent.id) && bud.lateral
+        ? 1 -
+          (0.9 * settings.dominance) /
+            (1 + tree.tick / 2500 + parent.order * 0.22)
+        : 1;
+    const age = tree.tick - parent.birthTick;
+    const maturity = bud.lateral ? Math.min(1, 0.05 + age / 140) : 1;
+
+    // A young maple invests in a leader. Once the first scaffolds emerge,
+    // persistent terminals on major limbs win a greater share of each grant.
+    const aboveTrunk = parent.tip.y / (settings.length * 10);
+    const activation =
+      bud.lateral && parent.order === 0 && aboveTrunk < 1
+        ? Math.max(0.01, 1 - settings.dominance * 1.65)
+        : 1;
+    const vigor = branchVigor(tree, parent, bud, aboveTrunk);
+
+    const value = living(bud)
+      ? (sample.demand * suppression * vigor * maturity * activation) /
+        (1 + 0.35 * parent.order)
+      : 0;
+    demand[parent.id - 1] += value;
+    return value;
+  });
+
+  // Parents precede children, so a reverse traversal gathers all demand at the root.
+  for (let i = segmentCount - 1; i > 0; i--) {
+    demand[tree.segments[i].parentId - 1] += demand[i];
+  }
+
+  return { weights, totalDemand: demand[0] };
+}
+
+function distributeGrowth(
+  tree: Tree,
+  summary: Summary,
+  sun: Sun,
+  settings: Settings,
+) {
+  const { reserve, budget } = growthBudget(tree, summary, sun, settings);
+  const { weights, totalDemand } = measureDemand(
+    tree,
+    summary,
+    sun,
+    settings,
+    reserve,
+  );
+
+  tree.reserve = reserve;
+  const pending: { bud: Bud; axis: Vector3 }[] = [];
+  summary.buds.forEach((sample, i) => {
+    const bud = tree.buds[sample.id - 1];
+    if (!living(bud)) {
+      return;
+    }
+
+    // A bud can spend at most one credit. Leave the surplus in the reserve.
+    const grant = Math.min(
+      1 - bud.credit,
+      (budget * weights[i]) / (totalDemand || 1),
+    );
+    bud.credit += grant;
+    tree.reserve -= grant;
+
+    if (
+      bud.credit >= 1 &&
+      settings.rate &&
+      (sun.direct > 0 || settings.night > 0) &&
+      bud.stress < settings.cycle * TICKS_PER_SECOND
+    ) {
+      bud.state = "Active";
+      pending.push({ bud, axis: sample.axis });
+    }
+  });
+  tree.reserve = Math.max(0, tree.reserve);
+
+  // Commit only after all grants are known. Stable IDs settle competing claims.
+  pending.sort(
+    (left, right) =>
+      right.bud.credit - left.bud.credit || left.bud.id - right.bud.id,
+  );
+  for (const { bud, axis } of pending) {
+    extend(tree, bud, axis, settings);
+  }
+}
+
+function updateWoodAndLeaves(tree: Tree) {
+  const childRadiusSquared = new Float64Array(tree.segments.length);
+  const livingSegments = new Set(
+    tree.buds.filter(living).map((bud) => bud.segmentId),
+  );
+
+  // Cross-sectional area scales with radius squared. Sum from twigs to trunk.
+  for (let i = tree.segments.length - 1; i >= 0; i--) {
+    const segment = tree.segments[i];
+    const target =
+      Math.sqrt(0.000009 + childRadiusSquared[i]) *
+      (segment.order === 0 ? 1.006 : 1);
+    segment.radius = Math.max(
+      segment.radius,
+      segment.radius + 0.06 * (target - segment.radius),
+    );
+
+    if (segment.parentId) {
+      childRadiusSquared[segment.parentId - 1] += segment.radius ** 2;
+      if (livingSegments.has(segment.id)) {
+        livingSegments.add(segment.parentId);
+      }
+    }
+  }
+
+  // Leaves unfold on living twigs and recede as the supporting wood thickens.
+  for (const leaf of tree.leaves) {
+    const parent = tree.segments[leaf.segmentId - 1];
+    const live = livingSegments.has(parent.id) && parent.radius < 0.018;
+    leaf.area = live
+      ? Math.min(0.012, leaf.area + 0.0006)
+      : Math.max(0, leaf.area - 0.0002);
+  }
+}
+
 export function grow(
   tree: Tree,
   summary: Summary,
   sun: Sun,
-  s: Settings,
+  settings: Settings,
 ): Tree {
   if (
     summary.runId !== tree.runId ||
     summary.revision !== tree.revision ||
     summary.tick !== tree.tick ||
     summary.income.length !== tree.segments.length
-  )
+  ) {
     throw Error("Stale field revision");
-  const t: Tree = {
+  }
+
+  // Keep the previous revision intact for render interpolation.
+  const next: Tree = {
     ...tree,
     tick: tree.tick + 1,
     revision: tree.revision + 1,
@@ -148,122 +464,10 @@ export function grow(
     buds: tree.buds.map((v) => ({ ...v })),
     leaves: tree.leaves.map((v) => ({ ...v })),
   };
-  const n = t.segments.length;
-  const income = summary.income.reduce((x, y) => x + y, 0) * 1.65;
-  const reserve = Math.max(
-    0,
-    Math.min(4 + n * 0.03, t.reserve + income - n * 0.0001),
-  );
-  const capacity =
-    (Math.min(1.15, 0.047 + n * 0.012) * s.rate) /
-    (1 + Math.max(0, t.tick - 2650) / 420);
-  const budget = Math.min(reserve, capacity * (sun.daylight > 0 ? 1 : s.night));
-  const demand = new Float64Array(n);
-  const leader = new Set(
-    t.buds.filter((b) => living(b) && !b.lateral).map((b) => b.segmentId),
-  );
-  const weights = summary.buds.map((r) => {
-    const b = t.buds[r.id - 1],
-      p = t.segments[b.segmentId - 1];
-    if (
-      !living(b) ||
-      !Number.isFinite(r.exposure + r.demand + r.axis.length()) ||
-      r.exposure < 0 ||
-      r.exposure > 1 ||
-      r.demand < 0
-    )
-      throw Error("Invalid bud sample");
-    if (sun.daylight > 0)
-      b.stress = r.exposure < 0.15 ? b.stress + 1 : Math.max(0, b.stress - 2);
-    if (b.stress >= s.cycle * 10) b.state = "Dormant";
-    if (b.stress >= s.cycle * 30 && !reserve) b.state = "Dead";
-    const suppression =
-      leader.has(p.id) && b.lateral
-        ? 1 - (0.9 * s.dominance) / (1 + t.tick / 2500 + p.order * 0.22)
-        : 1;
-    const age = t.tick - p.birthTick;
-    const maturity = b.lateral ? Math.min(1, 0.05 + age / 140) : 1;
-    // A young maple invests in a leader. Once the first scaffolds emerge,
-    // persistent terminals on major limbs win a greater share of each grant.
-    const aboveTrunk = p.tip.y / (s.length * 10);
-    const activation =
-      b.lateral && p.order === 0 && aboveTrunk < 1
-        ? Math.max(0.01, 1 - s.dominance * 1.65)
-        : 1;
-    const leaderVigor = 1 / (1 + Math.max(0, aboveTrunk - 1.3) * 3);
-    let scaffoldLength = 0;
-    if (p.order === 1) {
-      let limb = p;
-      while (limb.order === 1) {
-        scaffoldLength++;
-        limb = t.segments[limb.parentId - 1];
-      }
-    }
-    const fork = Math.max(0, Math.min(1, (scaffoldLength - 8) / 5));
-    const vigor = b.lateral
-      ? p.order === 1
-        ? 0.2 + fork * 1.25
-        : 0.35
-      : p.order === 0
-        ? leaderVigor
-        : p.order === 1
-          ? 2.45 - fork * 2
-          : 1.23;
-    const value = living(b)
-      ? (r.demand * suppression * vigor * maturity * activation) /
-        (1 + 0.35 * p.order)
-      : 0;
-    demand[p.id - 1] += value;
-    return value;
-  });
-  for (let i = n - 1; i > 0; i--)
-    demand[t.segments[i].parentId - 1] += demand[i];
-  t.reserve = reserve;
-  const pending: { b: Bud; axis: V }[] = [];
-  summary.buds.forEach((r, i) => {
-    const b = t.buds[r.id - 1];
-    if (!living(b)) return;
-    const grant = Math.min(
-      1 - b.credit,
-      (budget * weights[i]) / (demand[0] || 1),
-    );
-    b.credit += grant;
-    t.reserve -= grant;
-    if (
-      b.credit >= 1 &&
-      s.rate &&
-      (sun.direct > 0 || s.night > 0) &&
-      b.stress < s.cycle * 10
-    ) {
-      b.state = "Active";
-      pending.push({ b, axis: r.axis });
-    }
-  });
-  t.reserve = Math.max(0, t.reserve);
-  pending.sort((a, b) => b.b.credit - a.b.credit || a.b.id - b.b.id);
-  for (const { b, axis } of pending) extend(t, b, axis, s);
-  const support = new Float64Array(t.segments.length),
-    alive = new Set(t.buds.filter(living).map((b) => b.segmentId));
-  for (let i = t.segments.length - 1; i >= 0; i--) {
-    const seg = t.segments[i];
-    const target =
-      Math.sqrt(0.000009 + support[i]) * (seg.order === 0 ? 1.006 : 1);
-    seg.radius = Math.max(
-      seg.radius,
-      seg.radius + 0.06 * (target - seg.radius),
-    );
-    if (seg.parentId) {
-      support[seg.parentId - 1] += seg.radius ** 2;
-      if (alive.has(seg.id)) alive.add(seg.parentId);
-    }
-  }
-  for (const l of t.leaves) {
-    const p = t.segments[l.segmentId - 1];
-    const live = alive.has(p.id) && p.radius < 0.018;
-    l.area = live
-      ? Math.min(0.012, l.area + 0.0006)
-      : Math.max(0, l.area - 0.0002);
-  }
-  validate(t);
-  return t;
+
+  distributeGrowth(next, summary, sun, settings);
+  updateWoodAndLeaves(next);
+  validate(next);
+
+  return next;
 }

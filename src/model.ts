@@ -1,34 +1,43 @@
-import { Vector3 as V } from "@babylonjs/core/Maths/math.vector";
-export { V };
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+
+export { Vector3, Vector3 as V };
+
+// IDs start at one. A zero parent identifies the single root segment.
 export interface Segment {
   id: number;
   parentId: number;
-  tip: V;
+  tip: Vector3;
   radius: number;
   birthTick: number;
   order: number;
   angle: number;
 }
+
 export interface Bud {
   id: number;
   segmentId: number;
-  axis: V;
+  axis: Vector3;
+  /** One unit pays for one new segment. */
   credit: number;
   state: "Active" | "Dormant" | "Spent" | "Dead";
+  /** Accumulated ticks of daylight spent in the shade. */
   stress: number;
   lateral: boolean;
 }
+
 export interface Leaf {
   id: number;
   segmentId: number;
-  normal: V;
+  normal: Vector3;
   area: number;
   side: number;
 }
+
 export interface Attractor {
   id: number;
-  position: V;
+  position: Vector3;
 }
+
 export interface Tree {
   runId: number;
   tick: number;
@@ -40,18 +49,20 @@ export interface Tree {
   leaves: Leaf[];
   points: Attractor[];
 }
+
 export function initialTree(seed: number, runId: number): Tree {
   return {
     seed,
     runId,
     tick: 0,
     revision: 0,
+    // Bootstrap the first leaves before the canopy can supply energy.
     reserve: 4,
     segments: [
       {
         id: 1,
         parentId: 0,
-        tip: new V(0, 0.11, 0),
+        tip: new Vector3(0, 0.11, 0),
         radius: 0.004,
         birthTick: 0,
         order: 0,
@@ -62,7 +73,7 @@ export function initialTree(seed: number, runId: number): Tree {
       {
         id: 1,
         segmentId: 1,
-        axis: V.Up(),
+        axis: Vector3.Up(),
         credit: 0.8,
         state: "Active",
         stress: 0,
@@ -73,6 +84,9 @@ export function initialTree(seed: number, runId: number): Tree {
     points: [],
   };
 }
+
+// Seed each decision independently so iteration order cannot shift later draws.
+// The purpose separates choices such as length and angle for the same organ.
 export function variation(
   seed: number,
   id: number,
@@ -88,29 +102,51 @@ export function variation(
   x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 }
-export const living = (b: Bud) => b.state === "Active" || b.state === "Dormant";
-export function validate(t: Tree) {
-  if (!t.segments.length || !Number.isFinite(t.reserve) || t.reserve < 0)
+
+export const living = (bud: Bud) =>
+  bud.state === "Active" || bud.state === "Dormant";
+
+export function validate(tree: Tree) {
+  if (
+    !tree.segments.length ||
+    !Number.isFinite(tree.reserve) ||
+    tree.reserve < 0
+  ) {
     throw Error("Invalid tree");
-  for (const [i, s] of t.segments.entries())
+  }
+
+  // Growth and mesh generation both traverse parents before their children.
+  for (const [i, segment] of tree.segments.entries()) {
     if (
-      s.id !== i + 1 ||
-      s.parentId >= s.id ||
-      s.parentId < 0 ||
-      (i === 0) !== (s.parentId === 0) ||
-      !Number.isFinite(s.tip.length() + s.radius) ||
-      s.radius <= 0
-    )
+      segment.id !== i + 1 ||
+      segment.parentId >= segment.id ||
+      segment.parentId < 0 ||
+      (i === 0) !== (segment.parentId === 0) ||
+      !Number.isFinite(segment.tip.length() + segment.radius) ||
+      segment.radius <= 0
+    ) {
       throw Error("Invalid wood");
-  for (const b of t.buds)
+    }
+  }
+
+  for (const bud of tree.buds) {
     if (
-      !t.segments[b.segmentId - 1] ||
-      b.credit < 0 ||
-      !Number.isFinite(b.credit + b.axis.length()) ||
-      Math.abs(b.axis.length() - 1) > 0.001
-    )
+      !tree.segments[bud.segmentId - 1] ||
+      bud.credit < 0 ||
+      !Number.isFinite(bud.credit + bud.axis.length()) ||
+      Math.abs(bud.axis.length() - 1) > 0.001
+    ) {
       throw Error("Invalid bud");
-  for (const l of t.leaves)
-    if (!t.segments[l.segmentId - 1] || !Number.isFinite(l.area) || l.area < 0)
+    }
+  }
+
+  for (const leaf of tree.leaves) {
+    if (
+      !tree.segments[leaf.segmentId - 1] ||
+      !Number.isFinite(leaf.area) ||
+      leaf.area < 0
+    ) {
       throw Error("Invalid leaf");
+    }
+  }
 }

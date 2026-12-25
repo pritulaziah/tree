@@ -1,3 +1,4 @@
+import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { test, expect } from "vitest";
 import { initialTree } from "../src/model";
 import { openScene } from "../src/scene";
@@ -6,21 +7,32 @@ import { sample } from "../src/gpu/steering";
 import { grow } from "../src/growth";
 import { dawn } from "../src/sun";
 import { defaults } from "../src/maple";
-test("renewedLightActivatesNewLateral", async () => {
-  const f = new Fields(
-    (await openScene(document.createElement("canvas"))).getEngine() as any,
+
+test("renewed light activates new lateral", async () => {
+  const fields = new Fields(
+    (
+      await openScene(document.createElement("canvas"))
+    ).getEngine() as WebGPUEngine,
   );
-  let t = initialTree(1, 1);
-  t.buds[0].credit = 1;
-  for (let i = 0; i < 80; i++) {
-    const sun = i === 1 ? { ...dawn, direct: 0, daylight: 0 } : dawn;
-    t = grow(t, await sample(f, t, sun, defaults), sun, defaults);
-    if (i === 1) {
-      expect(t.buds[2].state).toBe("Dormant");
-      t.buds[2].credit = 0.999;
+  let tree = initialTree(1, 1);
+  tree.buds[0].credit = 1;
+
+  // The first extension creates a dormant pair. Give one bud nearly enough
+  // credit to open so the test isolates the effect of renewed sunlight.
+  for (let tick = 0; tick < 80; tick++) {
+    const sun = tick === 1 ? { ...dawn, direct: 0, daylight: 0 } : dawn;
+    const summary = await sample(fields, tree, sun, defaults);
+    tree = grow(tree, summary, sun, defaults);
+
+    if (tick === 1) {
+      expect(tree.buds[2].state).toBe("Dormant");
+      tree.buds[2].credit = 0.999;
     }
-    if (t.buds[2].state === "Spent") break;
+    if (tree.buds[2].state === "Spent") {
+      break;
+    }
   }
-  expect(t.buds[2].state).toBe("Spent");
-  f.engine.dispose();
+
+  expect(tree.buds[2].state).toBe("Spent");
+  fields.engine.dispose();
 });
