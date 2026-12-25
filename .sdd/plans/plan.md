@@ -106,6 +106,12 @@
 - Test the seasonal curve, stacked foliage, mirrored gradients, zero light and the three Light controls. Check that a preview cannot affect growth.
 - Recheck the reference crown and deterministic replay after tuning the energy budget.
 
+## Corrections to growth and competition
+
+- Reproduce the mirrored-bud, shade, trunk threshold, starvation and branch counter defects with small fixtures.
+- Correct ownership and relative exposure in WGSL. Separate bud selection from funding and account for all structural growth in the existing tick.
+- Check seeded development through multiple years, including winter, replay and mature crown shape.
+
 ## Deviations
 
 - **Field evaluation (3–4).** Use integer accumulation for area density and stable, dense GPU scans for competitor selection and reduction. The measured cost for a single maple did not justify sorting spatial bins. Revisit for larger canopies.

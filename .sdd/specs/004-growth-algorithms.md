@@ -25,12 +25,14 @@ Winter suspends bud decisions, including shade stress. Keep branch positions, ra
 
 ## Direction and space
 
-Sample attractors in a moving neighborhood around living tips. Refill vacant cells from a seeded spatial sequence. Never clip points to a finished crown silhouette. Remove points within the kill distance of new wood. Assign each remaining point to the nearest eligible bud within the attraction radius, breaking ties by ID.
+Sample attractors in a moving neighborhood around living tips. Refill vacant cells from a seeded spatial sequence. Never clip points to a finished crown silhouette. Remove points within the kill distance of new wood. Within the attraction radius, rank forward candidates by the cosine of the turn toward the point divided by squared distance. A point behind all buds can remain unclaimed. Use stable ID only for exact score ties. Opposite buds at a common node must exchange roles when the opening is mirrored.
 
 For each bud average unit vectors to claimed points. Blend this mean with the previous axis, the local light gradient and world up. Start with weights 0.8, 1.0, 0.6 and 0.35 respectively. Normalize once, cap turns at 35 degrees per extension relative to the bud axis and preserve the old heading for a zero result. The axis of a lateral bud already incorporates its branch angle.
 
 With no claims, omit the space term. With uniform illumination, omit the gradient. These cases must not strand a seedling. Reserve enough initial energy for the first pair of leaves.
 
 ## Development
+
+Separate activation from allocation. Evaluate lateral buds by maturity, local light, free space and distance along their axis to a live tip. Favor a continuing investment over scattering fractional credit across every dormant bud. Use smooth responses rather than a fixed trunk height or a multiple of the internode setting. Stronger dominance must reduce lateral opportunity for otherwise identical buds. Do not prescribe branch counts at specific ages.
 
 Use a stronger leader preference in young trees. Ease that preference as branch order and age increase. Gradually reduce extension after the maturity target. A mature tree can still grow into new openings. Existing woody segments retain their endpoints when the light changes.

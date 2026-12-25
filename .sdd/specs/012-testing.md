@@ -20,7 +20,7 @@ Run these checks after implementation. This document records expected behavior. 
 
 ## Focused checks
 
-Test the clock, resource conservation, parent graph validation and command ordering with small TypeScript fixtures. Run compute checks on WebGPU with zero, one and padded workgroup counts. Use a symmetric two-bud fixture to verify stable tie breaking. Compare tiny hand-calculated cases instead of maintaining a second production solver. Distinguish visual review from numeric assertions in the results.
+Test the clock, resource conservation, parent graph validation and command ordering with small TypeScript fixtures. Run compute checks on WebGPU with zero, one and padded workgroup counts. Mirror a free point between opposite buds, swap IDs and check that alignment wins. Preserve stable ties for identical bud headings. Reproduce an equal fraction of shade at intensities 1 and 2. Compare growth just above and below 1.2 m at the same local conditions. Check a full energy ledger including leaf opening, wood volume, reserve and bud credits. Follow an unlit seedling through multiple spring flushes after depletion. Compare several seeds at 5, 7 and 12 years for ordering bias and inspect the mature silhouette. Compare tiny hand-calculated cases instead of maintaining a second production solver. Distinguish visual review from numeric assertions in the results.
 
 ## Seasonal checks
 

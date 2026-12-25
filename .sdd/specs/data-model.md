@@ -49,7 +49,7 @@ Positions and credits must be finite. Radii stay positive, areas and credits non
 stateDiagram-v2
     [*] --> Dormant : lateral bud
     [*] --> Active : terminal bud
-    Dormant --> Active : sufficient credit
+    Dormant --> Active : selected for growth
     Active --> Dormant : prolonged shade
     Active --> Spent : segment created
     Dormant --> Dead : reserves exhausted after grace period
@@ -57,7 +57,7 @@ stateDiagram-v2
     Dead --> [*] : archived
 ```
 
-A spent bud produces one segment. A dead bud produces none. New terminal buds have their own identities.
+Only active buds earn credit. A spent bud produces one segment. A dead bud produces none. New terminal buds have their own identities.
 
 Each leaf ID identifies a perennial attachment site. Capacity measures the area it can support at full leaf. Area measures open foliage this tick and falls to zero after leaf drop. Previewing another season recomputes the displayed opening from capacity without changing either value.
 

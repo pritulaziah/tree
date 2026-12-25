@@ -21,6 +21,6 @@ Babylon.js Inspector is optional local developer tooling. Load it only on explic
 
 Label the timeline Spring, Summer, Autumn and Winter. Highlight the active season and wrap after winter. Enable scrubbing only on pause, with keyboard support. Do not expose a target age or additional clock controls.
 
-Count active axes as branches. Measure height from ground to the highest woody tip. Seed changes take effect on reset. Reject invalid numeric input and retain the last valid setting. Keep simulation commands accessible while the scene is paused.
+Count established lateral axes as branches. Exclude the main stem and unextended buds. Measure height from ground to the highest woody tip. Seed changes take effect on reset. Reject invalid numeric input and retain the last valid setting. Keep simulation commands accessible while the scene is paused.
 
 See [scene states](wireframes/scene.md) and [startup states](wireframes/startup.md). Layout illustrates content and grouping. Support hiding the panel with H outside text fields. Provide a visible hint for restoring it. No picking, pruning or individual bud editing.
