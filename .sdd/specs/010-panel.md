@@ -1,6 +1,8 @@
-# 10 · Inspector and observation
+# 10 · Simulation controls and observation
 
-Use the ES module build of [Babylon.js Inspector V2](https://doc.babylonjs.com/toolsAndResources/inspectorv2). Register a Simulation side pane through the [extensibility API](https://doc.babylonjs.com/toolsAndResources/inspectorv2/extensibilityAPI). Open it by default. Use built-in scene and performance tools for diagnostics. The pane sends commands to the controller and subscribes to committed statistics. Dispose subscriptions when closing the pane. Reopening it must preserve the run and avoid duplicate listeners. Keep camera input separate from slider gestures. The following ranges and defaults are proposed tuning values.
+Build the user panel with native HTML, CSS and TypeScript. Mount it independently of Babylon.js Inspector. Subscribe once to committed state, preserve edits when hidden and detach on teardown. Send simulation commands to the controller and view commands to the camera. Keep slider gestures separate from the canvas.
+
+Babylon.js Inspector is optional local developer tooling. Load it only on explicit request on the loopback dev server. Exclude Inspector, React and React DOM from production builds. Do not put application controls inside Inspector.
 
 | Group | Controls | Behavior |
 | --- | --- | --- |
@@ -9,10 +11,11 @@ Use the ES module build of [Babylon.js Inspector V2](https://doc.babylonjs.com/t
 | Tropisms | Phototropism 0.6 and upward bias 0.35 (both 0–2) | Adjust direction weights |
 | Space | Attraction radius 0.6 m, kill distance 0.10 m, density multiplier 1 (0–3) | Enforce 0 < kill distance < radius |
 | Sun | Dynamic or Static, cycle 60 s (10–300), intensity 1 (0–2), self-shading on, night growth 20% (0–100%) | Show azimuth 0–360° and elevation −90–90° in Static |
+| Camera | Follow (default) or Free, Frame Tree and Reset View | View only, available while paused |
 | Appearance | Bark relief, leaf translucency and sky glow (0–1) | Display only |
-| Debug | Skeleton, buds, attractors, growth vectors, exposure | Independent overlays, off initially |
+| Layers | Skeleton, buds, attractors, growth vectors, exposure | Independent overlays, off initially |
 | Statistics | Age, height, branch and leaf counts, tick, achieved speed | Read-only values from the last commit |
 
 Display active branch axes separately from segment count. Measure height from ground to the highest woody tip. Seed changes take effect on reset. Reject invalid numeric input and retain the last valid setting. Keep simulation commands accessible while the scene is paused.
 
-See [scene states](wireframes/scene.md) and [startup states](wireframes/startup.md). Layout illustrates content and grouping. Use the native Inspector styling. Support hiding the Inspector with H outside text fields. Provide a visible hint for restoring it. No picking, pruning or individual bud editing.
+See [scene states](wireframes/scene.md) and [startup states](wireframes/startup.md). Layout illustrates content and grouping. Support hiding the panel with H outside text fields. Provide a visible hint for restoring it. No picking, pruning or individual bud editing.

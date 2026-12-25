@@ -4,7 +4,7 @@ Vite builds a TypeScript browser application. One Babylon.js WebGPUEngine owns t
 
 ```mermaid
 flowchart LR
-    I[Inspector V2 simulation pane] -->|commands| C[Fixed step controller]
+    I[Native simulation panel] -->|commands| C[Fixed step controller]
     C -->|tick and settings| T[CPU topology]
     T -->|snapshot| G[WGSL compute]
     G -->|bud summaries| T
@@ -22,7 +22,7 @@ flowchart LR
 | Topology | Current tree and matching GPU summaries | One validated revision with stable IDs |
 | Compute | Immutable revision, sun and parameters | Results tagged by run and tick |
 | Presentation | Last two committed revisions and interpolation fraction | A frame with no writes to growth state |
-| Inspector adapter | Validated settings and committed metrics | Commands independent of UI widget lifetime |
+| Simulation panel | Validated settings and committed metrics | Commands independent of UI widget lifetime |
 
 The [data model](data-model.md) defines flow and relationships. GPU buffers may be shared across layers. A camera change, visibility toggle or debug overlay cannot affect a bud's light calculation. Both simulation and rendering may depend on Babylon.js. Running without a renderer is outside scope.
 

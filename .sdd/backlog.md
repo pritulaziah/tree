@@ -6,6 +6,9 @@ Let the observer choose a species before starting a run. Preserve maple as the f
 
 ## Interaction ideas
 
+- **Cinematic camera** could orbit slowly while keeping the growing crown in frame.
+- **Focus camera** could track a picked branch or bud by stable ID. Define how to handle a lost selection on reset.
+
 - Research mode could explain a selected bud's light, credit and limiting factor.
 - Gardening mode could support pruning, removing a leader and placing light barriers.
 - Consider a Worker only after profiling identifies a suitable CPU bottleneck.

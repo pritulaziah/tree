@@ -4,7 +4,14 @@ A small ground patch frames the maple. Keep the horizon quiet and provide enough
 
 ## Camera
 
-Frame the maple at 55% of its height with a near-level view. Keep framing during growth until a drag or wheel gesture. A simple click leaves framing active. Right-drag pans the orbit center. Preserve manual framing through growth and tree resets.
+Start in Follow with a near-level view aimed at 55% of the maple's height. Fit the distance to height, spread and viewport aspect. Smooth changes in framing independently of the simulation clock.
+
+- **Follow** preserves the viewing angle, wheel zoom as a multiplier of the fitted distance and right-drag displacement relative to the moving center. Scale the displacement with the fitted distance so the tree stays in the same part of the frame.
+- **Free** leaves the orbit target, distance and angles under manual control through growth and resets.
+
+Only the mode selector changes modes. Enter Free at the current pose. Return smoothly to the saved Follow framing with the current viewing angle. Keep the selected mode through tree resets and panel reopening.
+
+Frame Tree clears pan and zoom for the current mode and fits the current tree without rotating. Reset View also restores the initial angles. Both actions work while paused. In Free they are one-time adjustments.
 
 ## Dynamic mode
 

@@ -18,7 +18,7 @@ Start with [the experience](specs/001-project-vision.md), then read [the growth 
 | [07 Geometry](specs/007-tree-geometry.md) | Branch junctions and leaves |
 | [08 Materials](specs/008-wgsl-materials.md) | Surface appearance and motion |
 | [09 Environment](specs/009-environment.md) | Sun, sky and ground |
-| [10 Inspector](specs/010-inspector.md) | Controls and diagnostics |
+| [10 Simulation panel](specs/010-panel.md) | Controls and diagnostics |
 | [11 Performance](specs/011-performance.md) | Measurements and limits |
 | [12 Testing](specs/012-testing.md) | Acceptance scenarios |
 | [Data model](specs/data-model.md) | Identity, relationships and lifecycle |

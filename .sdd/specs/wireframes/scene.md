@@ -1,6 +1,6 @@
 # Observer view
 
-Running at the default speed. The right column represents the Simulation extension pane in Babylon.js Inspector V2.
+Running at the default speed. The right column represents the native simulation panel.
 
 ```text
 +------------------------------------+--------------------------+
@@ -12,8 +12,10 @@ Running at the default speed. The right column represents the Simulation extensi
 |                 /  |               | [Reset]  [Randomize]     |
 |                   trunk            | Target age           20  |
 |                     |              | [Advance]                |
+|                                    | Camera          [Follow] |
+|                                    | [Frame Tree][Reset View] |
 |             Ground patch           | Growth / Tropisms / Space|
-|                                    | Sun / Appearance / Debug |
+|                                    | Sun / Appearance / Layers |
 |                                    | Statistics     12 years  |
 +------------------------------------+--------------------------+
 ```
@@ -30,4 +32,4 @@ Paused after a step. The tree and sun hold their positions while the observer or
 +------------------------------------+--------------------------+
 ```
 
-During fast-forward replace Advance with Cancel and display progress. H hides the controls and leaves a small “H · Show Inspector” hint.
+During fast-forward replace Advance with Cancel and display progress. H hides the controls and leaves a small “H · Show controls” hint.
