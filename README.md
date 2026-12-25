@@ -84,7 +84,8 @@ Changing light availability leaves the scene bright enough to inspect.
 - [Growth model and research](.sdd/research/tree-growth-algorithms.md)
   explains the choice of algorithms and links to the original papers.
 - [Specifications](.sdd/README.md) describe the model and GPU pipeline.
-- [Validation report](reports/maple.md) records performance and limitations.
+- [Growth checks](reports/growth.md) compare six seeds and apical dominance settings.
+- [Earlier validation report](reports/maple.md) records historical performance.
 - [Current tasks](TODO.md) and [future ideas](.sdd/backlog.md) track work.
 - [Agent instructions](AGENTS.md) describe the repository workflow.
 
