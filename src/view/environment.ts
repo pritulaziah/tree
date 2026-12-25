@@ -1,5 +1,5 @@
 import type { Scene } from "@babylonjs/core/scene";
-import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { CameraControls } from "./camera";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { Vector4 } from "@babylonjs/core/Maths/math.vector";
@@ -7,7 +7,10 @@ import { createMaterials } from "./materials";
 import type { Snapshot } from "../controller";
 import { advanceSun } from "../sun";
 
-export function createEnvironment(scene: Scene) {
+export function createEnvironment(
+  scene: Scene,
+  controls = new CameraControls(scene),
+) {
   const materials = scene.metadata?.materials ?? createMaterials(scene);
   scene.metadata = { materials };
 
@@ -18,25 +21,7 @@ export function createEnvironment(scene: Scene) {
   const meadow = CreateGround("Ground", { width: 120, height: 120 }, scene);
   meadow.material = materials.ground;
 
-  // A click alone should not leave the camera fixed at seedling height.
-  const camera = scene.activeCamera as ArcRotateCamera;
-  let manualFraming = false;
   let brightness = 1;
-  const canvas = scene.getEngine().getRenderingCanvas()!;
-  const takeControl = () => (manualFraming = true);
-  const drag = (event: PointerEvent) => {
-    if (event.buttons) {
-      takeControl();
-    }
-  };
-  canvas.addEventListener("pointermove", drag);
-  canvas.addEventListener("wheel", takeControl);
-  scene.onDisposeObservable.addOnce(() => {
-    canvas.removeEventListener("pointermove", drag);
-    canvas.removeEventListener("wheel", takeControl);
-  });
-
-  camera.upperBetaLimit = Math.PI / 2 + 0.04;
 
   return (state: Snapshot) => {
     const settings = state.settings;
@@ -80,19 +65,7 @@ export function createEnvironment(scene: Scene) {
       );
     }
 
-    // Fit both the height and horizontal spread until the first drag or zoom.
-    if (!manualFraming) {
-      const aspect = scene.getEngine().getAspectRatio(camera);
-      const targetRadius = Math.max(
-        0.5,
-        1.62 * (height + 0.1),
-        (3.2 * (spread + 0.08)) / aspect,
-      );
-      const framingBlend =
-        state.tree.tick === 0 || state.status === "Paused" ? 1 : 0.06;
-      camera.radius += (targetRadius - camera.radius) * framingBlend;
-      camera.target.y += (height * 0.55 - camera.target.y) * framingBlend;
-    }
+    controls.update(height, spread);
 
     for (const material of Object.values(materials) as ReturnType<
       typeof createMaterials
@@ -100,7 +73,7 @@ export function createEnvironment(scene: Scene) {
       material.setVector4("solar", solar);
       material.setVector4("style", style);
       material.setFloat("scale", height);
-      material.setVector3("cameraPosition", camera.position);
+      material.setVector3("cameraPosition", scene.activeCamera!.position);
     }
   };
 }

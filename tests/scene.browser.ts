@@ -1,9 +1,10 @@
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
-import { test, expect } from "vitest";
+import { test, expect, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "../src/model";
+import { CameraControls } from "../src/view/camera";
 import { openScene } from "../src/scene";
 import { Controller } from "../src/controller";
 import { Fields } from "../src/gpu/fields";
@@ -11,8 +12,9 @@ import { defaults } from "../src/maple";
 import { createEnvironment } from "../src/view/environment";
 import { createTreeView } from "../src/view/tree";
 
-test("a click keeps the maple framed and manual framing survives growth and reset", async () => {
+test("wheel input on the canvas keeps following the growing maple", async () => {
   const canvas = document.createElement("canvas");
+  document.body.append(canvas);
   const scene = await openScene(canvas);
   const camera = scene.activeCamera as ArcRotateCamera;
   const controller = new Controller(
@@ -20,25 +22,116 @@ test("a click keeps the maple framed and manual framing survives growth and rese
     defaults,
   );
   const update = createEnvironment(scene);
+  const clock = vi.spyOn(scene.getEngine(), "getDeltaTime").mockReturnValue(16);
+
   try {
     update(controller.state);
-    canvas.dispatchEvent(new PointerEvent("pointerdown"));
-    canvas.dispatchEvent(new PointerEvent("pointerup"));
-    const tree = structuredClone(controller.state.tree);
-    tree.segments[0].tip.y = 3;
-    update({ ...controller.state, tree, status: "Paused" });
+    scene.render();
+    const initialRadius = camera.radius;
+    canvas.dispatchEvent(
+      new WheelEvent("wheel", {
+        deltaY: -120,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    scene.render();
+    expect(camera.radius).toBeLessThan(initialRadius);
 
-    expect(camera.target.y).toBeCloseTo(1.65);
-    expect(camera.panningSensibility).toBeGreaterThan(0);
-    canvas.dispatchEvent(new PointerEvent("pointermove", { buttons: 2 }));
-    camera.target.y = 1.25;
-    camera.radius = 4;
-    update(controller.state);
-    update({ ...controller.state, tree: { ...tree, runId: tree.runId + 1 } });
-
-    expect(camera.target.y).toBe(1.25);
-    expect(camera.radius).toBe(4);
+    // Stop inertia to isolate the effect of the next growth step.
+    camera.inertialRadiusOffset = 0;
+    const zoomedRadius = camera.radius;
+    const seedling = controller.state.tree;
+    const tree = {
+      ...seedling,
+      segments: [{ ...seedling.segments[0], tip: new Vector3(0, 3, 0) }],
+    };
+    update({ ...controller.state, tree });
+    expect(camera.radius).toBeGreaterThan(zoomedRadius);
+    expect(camera.target.y).toBeGreaterThan(0.08);
   } finally {
+    clock.mockRestore();
+    scene.getEngine().dispose();
+    canvas.remove();
+  }
+});
+
+test("Follow preserves relative pan, zoom and orbit through growth", async () => {
+  const scene = await openScene(document.createElement("canvas"));
+  const camera = scene.activeCamera as ArcRotateCamera;
+  const controls = new CameraControls(scene);
+  const clock = vi.spyOn(scene.getEngine(), "getDeltaTime").mockReturnValue(16);
+
+  try {
+    controls.update(1, 0);
+    const initialRadius = camera.radius;
+    const initialAngle = camera.alpha;
+    expect(controls.mode).toBe("Follow");
+    expect(camera.panningSensibility).toBeGreaterThan(0);
+
+    // Apply the changes Babylon would make after orbit, pan and zoom.
+    camera.alpha += 0.4;
+    camera.target.addInPlaceFromFloats(0.2, -0.1, 0.05);
+    camera.radius *= 0.75;
+    controls.update(1, 0);
+    expect(camera.radius).toBeCloseTo(initialRadius * 0.75);
+
+    // Doubling the fitted radius doubles the world-space pan.
+    for (let frame = 0; frame < 240; frame++) {
+      controls.update(2.1, 0);
+    }
+    expect(camera.radius).toBeCloseTo(initialRadius * 1.5);
+    expect(camera.target.x).toBeCloseTo(0.4);
+    expect(camera.target.y).toBeCloseTo(2.1 * 0.55 - 0.2);
+    expect(camera.target.z).toBeCloseTo(0.1);
+    expect(camera.alpha).toBeCloseTo(initialAngle + 0.4);
+
+    controls.frameTree();
+    expect(camera.target.x).toBe(0);
+    expect(camera.radius).toBeCloseTo(initialRadius * 2);
+    expect(camera.alpha).toBeCloseTo(initialAngle + 0.4);
+    controls.resetView();
+    expect(camera.alpha).toBe(initialAngle);
+  } finally {
+    clock.mockRestore();
+    scene.getEngine().dispose();
+  }
+});
+
+test("Free holds through reset and returns smoothly to Follow while paused", async () => {
+  const scene = await openScene(document.createElement("canvas"));
+  const camera = scene.activeCamera as ArcRotateCamera;
+  const controls = new CameraControls(scene);
+  const clock = vi.spyOn(scene.getEngine(), "getDeltaTime").mockReturnValue(16);
+
+  try {
+    controls.update(1, 0);
+    camera.radius *= 0.8;
+    controls.update(1, 0);
+    const followRadius = camera.radius;
+    controls.setMode("Free");
+    expect(camera.radius).toBe(followRadius);
+    camera.target.set(1, 2, 3);
+    camera.radius = 4;
+    controls.update(5, 1);
+    controls.update(0.14, 0);
+    expect(camera.target.asArray()).toEqual([1, 2, 3]);
+    expect(camera.radius).toBe(4);
+    controls.frameTree();
+    expect(camera.target.y).toBeCloseTo(0.14 * 0.55);
+    expect(controls.mode).toBe("Free");
+
+    const freeRadius = camera.radius;
+    controls.setMode("Follow");
+    controls.update(1, 0);
+    expect(camera.radius).toBeGreaterThan(freeRadius);
+    expect(camera.radius).toBeLessThan(followRadius);
+    for (let frame = 0; frame < 240; frame++) {
+      controls.update(1, 0);
+    }
+    expect(camera.radius).toBeCloseTo(followRadius);
+  } finally {
+    clock.mockRestore();
     scene.getEngine().dispose();
   }
 });

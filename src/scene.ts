@@ -66,6 +66,7 @@ export async function openScene(canvas: HTMLCanvasElement): Promise<Scene> {
     camera.maxZ = 500;
     camera.lowerRadiusLimit = 0.08;
     camera.upperRadiusLimit = 55;
+    camera.upperBetaLimit = Math.PI / 2 + 0.04;
     camera.wheelDeltaPercentage = 0.025;
     camera.panningSensibility = 1000;
     camera.attachControl(canvas, true);
