@@ -12,8 +12,8 @@ Favor a convincing silhouette, smooth development and understandable causes. Age
 - **FR-02** Produce a recognizable maple with opposite buds, lobed leaves, a tapering trunk and an irregular rounded crown. Keep species parameters together. Ship only maple.
 - **FR-03** Support a moving sun and a fixed light direction. Branches must influence each other's opportunities through foliage and occupancy.
 - **FR-04** Allow orbit, zoom, pause, single step, speed changes, forward simulation and repeatable restarts.
-- **FR-05** Expose parameters and diagnostics through Three.js Inspector. Keep interaction at observer level.
-- **FR-06** Use TSL for custom shading and GPU simulation passes. Require WebGPU and explain failures.
+- **FR-05** Expose parameters and diagnostics through Babylon.js Inspector V2 with a simulation pane. Keep interaction at observer level.
+- **FR-06** Use WGSL for custom shading and GPU simulation passes. Require WebGPU and explain failures.
 - **FR-07** Advance the model in fixed steps independent of frame count. Preserve the same growth rules at every speed.
 
 ## Reference run

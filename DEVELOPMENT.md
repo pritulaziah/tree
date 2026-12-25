@@ -1,0 +1,70 @@
+# Develop Maple
+
+## Set up the project
+
+Use the tested Node.js 22.23.3 release with npm. Run the commands from the
+repository root. Install the locked dependencies and the Chromium binary
+that Playwright uses for browser tests.
+
+```sh
+npm ci
+npx playwright install chromium
+npm run dev
+```
+
+Open the localhost URL from Vite. Look for a shoot and the **Simulation**
+pane. If startup reports that WebGPU is required, check hardware
+acceleration and WebGPU availability in the browser. The application
+requires a compute-capable adapter and has no WebGL fallback.
+
+## Find the code to change
+
+Follow a single growth step through the application.
+
+1. [Controller](src/controller.ts) applies commands and schedules a fixed
+   100 ms step. [Sun](src/sun.ts) supplies the light direction.
+2. [GPU fields](src/gpu/fields.ts) and [steering](src/gpu/steering.ts)
+   dispatch WebGPU Shading Language (WGSL) kernels through Babylon.js.
+   Check the [compute contract](.sdd/specs/006-gpu-compute.md) when
+   changing a buffer layout.
+3. [Growth](src/growth.ts) allocates resources and updates the tree.
+   Change species defaults in [maple.ts](src/maple.ts).
+4. [Tree geometry](src/view/tree.ts) and [environment](src/view/environment.ts)
+   display committed state. [Inspector](src/inspector.tsx) provides the
+   React controls for Babylon.js Inspector V2.
+
+## Run checks
+
+Use the Vite and Vitest scripts in [package.json](package.json).
+Browser and reference tests open a visible Chromium window. Keep the GPU
+available and the window visible during performance measurements.
+
+| Command | What it checks |
+| --- | --- |
+| `npm test` | Model, growth and controller unit tests |
+| `npm run browser` | WebGPU, playback, rendering and Inspector |
+| `npm run reference` | Camera views, repeated resets and overload |
+| `npm run reference:timing` | Three five-minute runs and speed samples |
+| `npm run build` | TypeScript checks and production output in `dist/` |
+
+For a camera change, run the scene tests and inspect the live view.
+
+```sh
+npm run browser -- scene
+```
+
+Check the framing of the trunk and tips. After dragging the camera, reset
+the tree and confirm the view stays where you left it.
+
+For performance work, allow about 16 minutes for the timing suite. Record
+the adapter, browser, viewport and seed alongside measurements. Follow the
+[measurement protocol](.sdd/specs/011-performance.md) and compare results
+with [the recorded runs](reports/maple.md).
+
+## Prepare a change
+
+Start with the relevant [specification](.sdd/README.md). For a new
+behavior, define what an observer should see and how to test it. Keep the
+acceptance check, implementation and documentation in sync. Use
+[TODO.md](TODO.md) for actionable work and the [backlog](.sdd/backlog.md)
+for ideas that need design decisions.

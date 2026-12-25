@@ -1,6 +1,6 @@
 # 08 · Surface and motion
 
-Use node materials and TSL for all custom shading. Keep the sun direction and biological age in shared inputs. Surface noise follows object coordinates and stable IDs.
+Use Babylon.js ShaderMaterial with ShaderLanguage.WGSL for custom surfaces. Follow [Babylon.js WGSL rendering conventions](https://doc.babylonjs.com/setup/support/webGPU/webGPUWGSL) for stage inputs, outputs and uniforms. Keep rendering stages separate from compute entry points. Keep the sun direction and biological age in shared inputs. Surface noise follows object coordinates and stable IDs.
 
 | Surface | Treatment | Review cue |
 | --- | --- | --- |
@@ -12,4 +12,4 @@ Use node materials and TSL for all custom shading. Keep the sun direction and bi
 
 Interpolate endpoint extension and radius between committed samples. A new internode starts at its parent tip. Open leaves from their petioles with a continuous fold angle. Maintain matching silhouettes in the color and shadow passes. Pausing freezes biological animation. At high speed coalesce display updates while preserving all simulation steps.
 
-Expose selected intermediate TSL values with [Inspector nodes](https://threejs.org/docs/pages/InspectorNode.html). Debug output must never feed back into exposure or change growth. Avoid per-leaf material allocation.
+Use a debug uniform to display exposure and other intermediate WGSL values as false colors using the same committed fields as the normal material. Debug output must never feed back into exposure or change growth. Avoid per-leaf material allocation.

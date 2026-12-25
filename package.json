@@ -1,0 +1,37 @@
+{
+  "name": "maple",
+  "author": "pritulaziah",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pritulaziah/tree.git"
+  },
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run --project unit",
+    "browser": "vitest run --project browser",
+    "reference": "vitest run --project reference -t validation",
+    "reference:timing": "vitest run --project reference -t recordsFiveCycles"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0",
+    "@babylonjs/inspector": "^9.40.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vitest/browser-playwright": "^5.1.2",
+    "@webgpu/types": "^0.1.74",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

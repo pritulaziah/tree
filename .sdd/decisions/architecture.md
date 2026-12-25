@@ -2,12 +2,12 @@
 
 ## Agreed constraints
 
-- Use Vite, TypeScript, Three.js, TSL and the official Inspector. Require WebGPU. The [renderer](https://threejs.org/docs/pages/WebGPURenderer.html) can select WebGL 2 automatically, so check the actual backend.
+- Use Vite, TypeScript, Babylon.js and Inspector V2. Require [WebGPUEngine](https://doc.babylonjs.com/typedoc/classes/_babylonjs_core.WebGPUEngine). Write compute kernels and custom rendering shaders in WGSL. Explicit resource bindings keep the GPU interface visible. Test buffer layouts against shader declarations.
 - Separate simulation decisions from presentation. Shared GPU resources are allowed. No headless requirement, WebGL fallback or duplicate CPU solver.
 - Use fixed simulation steps. Camera speed, frame rate and diagnostic views must not change which buds grow.
 - Start with an observer and one maple. Treat later species as parameter profiles with geometry and material variations.
 
-## Proposed decisions for review
+## Implementation choices to validate
 
 | Choice | Reason | Revisit when |
 | --- | --- | --- |

@@ -2,6 +2,10 @@
 
 A small ground patch frames the maple. Keep the horizon quiet and provide enough contrast to read fine twigs at dusk. The camera orbits the trunk, permits close inspection and starts far enough back to see the developing crown. Do not override a manual camera move.
 
+## Camera
+
+Frame the maple at 55% of its height with a near-level view. Keep framing during growth until a drag or wheel gesture. A simple click leaves framing active. Right-drag pans the orbit center. Preserve manual framing through growth and tree resets.
+
 ## Dynamic mode
 
 Start shortly after sunrise. Default to a 60 simulation-second cycle, giving five cycles over the reference run. Move from east (+X) to west (−X) through a southern arc. Below the horizon hide the solar disc, disable direct energy and retain dim ambient visibility. Fade the sky and directional light smoothly near the horizon.

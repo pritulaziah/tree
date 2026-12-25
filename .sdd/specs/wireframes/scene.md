@@ -1,11 +1,11 @@
 # Observer view
 
-Running at the default speed. The right column represents native Inspector controls.
+Running at the default speed. The right column represents the Simulation extension pane in Babylon.js Inspector V2.
 
 ```text
 +------------------------------------+--------------------------+
-|                                    | Parameters               |
-|       Sun                          | Simulation               |
+|                                    | Simulation               |
+|       Sun                          | Playback                 |
 |                                    | Seed              42891  |
 |               Maple crown          | Speed                1x  |
 |                  / |               | [Pause]  [Step disabled] |

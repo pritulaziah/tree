@@ -4,7 +4,7 @@ The primary goal is responsive observation throughout the five-minute run. The n
 
 ## Measurement protocol
 
-Record OS, adapter, browser, Three.js revision, viewport, pixel ratio and seed. Use 1920 × 1080 at pixel ratio 1 and seed 42891. Warm up pipelines before timing. Record three full runs. Compare the first and last 30 seconds, with overlays off, then repeat the mature sample with exposure enabled.
+Record OS, adapter, browser, Babylon.js version, viewport, pixel ratio and seed. Use 1920 × 1080 at pixel ratio 1 and seed 42891. Warm up pipelines before timing. Record three full runs. Compare the first and last 30 seconds, with overlays off, then repeat the mature sample with exposure enabled.
 
 - Target 60 displayed frames per second and a 95th percentile frame interval below 33.4 ms at 1×.
 - Aim for 3,000 ticks in 300 ± 5 visible seconds at 1×. Report actual throughput separately for every speed. No promise of real-time 100× execution.

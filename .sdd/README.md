@@ -1,8 +1,8 @@
 # Maple growth simulator
 
-**Draft for review** · 2026-12-25
+**Implemented** · 2026-12-25
 
-Start with [the experience](specs/001-project-vision.md), then read [the growth rules](specs/004-growth-algorithms.md) and [the acceptance checks](specs/012-testing.md). All documents share this review status. This baseline contains specifications only.
+Start with [the experience](specs/001-project-vision.md), then read [the growth rules](specs/004-growth-algorithms.md) and [the acceptance checks](specs/012-testing.md). Approval applies to the design and its assets. The [implementation plan](plans/plan.md) has its own review status.
 
 ## Index
 
@@ -16,7 +16,7 @@ Start with [the experience](specs/001-project-vision.md), then read [the growth 
 | [05 Light](specs/005-light-and-competition.md) | Self-shading and resource allocation |
 | [06 Compute](specs/006-gpu-compute.md) | GPU passes and CPU readback |
 | [07 Geometry](specs/007-tree-geometry.md) | Branch junctions and leaves |
-| [08 Materials](specs/008-tsl-materials.md) | Surface appearance and motion |
+| [08 Materials](specs/008-wgsl-materials.md) | Surface appearance and motion |
 | [09 Environment](specs/009-environment.md) | Sun, sky and ground |
 | [10 Inspector](specs/010-inspector.md) | Controls and diagnostics |
 | [11 Performance](specs/011-performance.md) | Measurements and limits |
@@ -30,4 +30,4 @@ Start with [the experience](specs/001-project-vision.md), then read [the growth 
 
 ## Review process
 
-Review the growth and interface proposals before marking this baseline approved. Change the affected requirement and its acceptance check together. Keep implementation plans and application scaffolding out of the first commit. No test results are claimed here.
+The approved stack is Vite, TypeScript, Babylon.js, WebGPU and WGSL. Tuning values remain provisional until measured. Change the affected requirement and its acceptance check together. Keep implementation plans and application scaffolding out of the first commit. See the [validation report](../reports/maple.md) for measurements and reproduction commands.

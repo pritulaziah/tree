@@ -1,6 +1,6 @@
 # 10 · Inspector and observation
 
-Use the official [Three.js Inspector addon](https://github.com/mrdoob/three.js/blob/dev/examples/jsm/inspector/Inspector.js) and its parameter controls. Group application settings in the Inspector. Keep camera input separate from slider gestures. The following ranges and defaults are proposed tuning values.
+Use the ES module build of [Babylon.js Inspector V2](https://doc.babylonjs.com/toolsAndResources/inspectorv2). Register a Simulation side pane through the [extensibility API](https://doc.babylonjs.com/toolsAndResources/inspectorv2/extensibilityAPI). Open it by default. Use built-in scene and performance tools for diagnostics. The pane sends commands to the controller and subscribes to committed statistics. Dispose subscriptions when closing the pane. Reopening it must preserve the run and avoid duplicate listeners. Keep camera input separate from slider gestures. The following ranges and defaults are proposed tuning values.
 
 | Group | Controls | Behavior |
 | --- | --- | --- |

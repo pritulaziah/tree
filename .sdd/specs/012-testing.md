@@ -11,10 +11,10 @@ Run these checks after implementation. This document records expected behavior. 
 | T05 | FR-04, FR-07 | Pause and orbit for 10 s. Tick and biology stay fixed. Step increments exactly once. Advance to model year 20 from tick zero stops paused at tick 1,500. |
 | T06 | FR-07 | Replay matching commands at 30 and 60 display FPS and via forward simulation on one device. Compare birth ticks, parent IDs and counts at tick 1,500. Positions agree within 0.1 mm. |
 | T07 | FR-04 | Reset during readback. A late result from the previous run changes no new IDs. Same seed and settings reproduce early growth. Randomize changes the seed. |
-| T08 | FR-05 | Toggle each overlay, orbit, hide and restore Inspector. Compare topology with a control run. Invalid distances retain the last valid pair. |
-| T09 | FR-06 | Deny WebGPU, simulate device loss and force an allocation failure separately. Verify the corresponding [recovery states](wireframes/startup.md) and no fallback execution. |
+| T08 | FR-05 | Toggle each overlay, orbit, hide and restore Inspector twice. Confirm one click on Step still advances one tick. Compare topology with a control run. Invalid distances retain the last valid pair. |
+| T09 | FR-06 | Deny WebGPU, simulate device loss and force an allocation failure separately. Fail the compute probe and verify the clock stays stopped until a successful retry. Verify the corresponding [recovery states](wireframes/startup.md) and no fallback execution. |
 | T10 | FR-01, FR-03 | Run through five dynamic cycles. Night contributes zero direct energy. Static darkness eventually stops extension. Zero attractors produces finite headings. |
-| T11 | FR-02, FR-06 | Inspect forks and leaf attachments from four views at three ages. Record screenshots of backlit foliage, bark and dusk. Compare with the [geometry criteria](007-tree-geometry.md). |
+| T11 | FR-02, FR-06 | Inspect forks and leaf attachments from four views at three ages. Review backlit foliage, bark and dusk in the live scene. Compare with the [geometry criteria](007-tree-geometry.md). |
 | T12 | FR-06, FR-07 | Execute the [performance protocol](011-performance.md) and report throughput, latency, resource recovery and target misses. |
 | T13 | FR-03 | Move the static sun after tick 600. Check that old woody endpoints stay fixed, new directions respond and the tree retains its run ID. |
 

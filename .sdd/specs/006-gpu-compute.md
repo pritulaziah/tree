@@ -1,6 +1,6 @@
-# 06 · TSL compute contract
+# 06 · WGSL compute contract
 
-Use Three.js WebGPURenderer with an active WebGPU backend. Write custom kernels in TSL. Check device limits and compile a small representative pass before starting the clock. See [Renderer](https://threejs.org/docs/pages/Renderer.html) and [TSL](https://threejs.org/docs/pages/TSL.html).
+Use Babylon.js [ComputeShader](https://doc.babylonjs.com/features/featuresDeepDive/materials/shaders/computeShader) with WGSL modules loaded as source strings by Vite. Match each group and binding in `bindingsMapping` to the WGSL declarations. Use `StorageBuffer` for bulk records and uniforms for per-pass constants. Check device limits and run a small write/read probe before starting the clock. A failed probe leaves the clock stopped and offers Retry.
 
 ## Per-tick contract
 
@@ -8,18 +8,20 @@ Tag every submission with run ID, input tick, revision and live counts. Keep CPU
 
 | Pass | Reads | Writes |
 | --- | --- | --- |
-| Spatial bins | Active bud positions and leaf records | Cell ranges and sorted references |
-| Density | Leaf bins, open area | One density value per cell |
+| Packing | Living bud positions and leaf records | Stable dense samples and integer cell totals |
+| Density | Cell totals, open area | One density value per cell |
 | Exposure | Density grid and sun | Leaf income, bud exposure and combined light response |
-| Ownership | Attractors and neighboring bud bins | One owner or zero per attractor |
-| Reduction | Owner ranges and leaf attachments | Per-bud free direction and per-segment income |
+| Ownership | Attractors and living bud positions | One owner or zero per attractor |
+| Reduction | Owner IDs and leaf attachments | Per-bud free direction and per-segment income |
 | Direction | Exposure, free direction, axis and weights | Proposed axis and demand per bud |
 
-Use a separate dispatch where a pass consumes all workgroups from a previous pass. Group references by owner and stable ID before reducing. Prefer one writer per output and a fixed reduction order. Avoid races on shared floating-point accumulators. Guard padded invocations and handle empty ranges.
+Use a separate dispatch where a pass consumes all workgroups from a previous pass. Scan dense records in stable ID order for each owner. Use integer atomic sums for cell areas. Prefer one writer per output and a fixed reduction order. Avoid races on shared floating-point accumulators. Guard padded invocations and handle empty ranges.
 
 ## Commit boundary
 
-Pack only active bud results and segment income into the readback. Use asynchronous transfer and keep rendering the previous committed revision while waiting. No full grid or leaf readback in normal operation. CPU allocation and topology changes complete before the next dependent tick. Publish matching revisions of debug fields and geometry. Never interpolate across resets.
+Pack results for all living buds and segment income into the readback. Dormant buds need light and demand samples to regain credit. Exclude spent and dead buds. Read the packed range asynchronously with `StorageBuffer.read` and keep rendering the previous committed revision while waiting. No full grid or leaf readback in normal operation. CPU allocation and topology changes complete before the next dependent tick.
+
+Publish geometry and its read-only display fields together. Retain the sampling revision and dense-index-to-ID map so a new organ never inherits another organ's exposure. Show unsampled organs in neutral debug colors until their first sample. Keep in-flight writes separate from the displayed fields. Never interpolate across resets.
 
 ## Capacity and recovery
 
