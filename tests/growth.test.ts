@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { initialTree, living, Vector3, type Tree } from "../src/model";
 import { TICKS_PER_YEAR } from "../src/time";
 import { grow } from "../src/growth";
-import { defaults } from "../src/maple";
+import { defaults, rad } from "../src/maple";
 
 // Uniform samples isolate CPU allocation from the GPU light and steering passes.
 function advance(tree: Tree, dominance = 0.6, exposure = 1, income = 0.01) {
@@ -163,6 +163,36 @@ test("sustained shade pauses funding until the bud recovers", () => {
   const lit = advance(shaded);
   expect(lit.buds[2].state).toBe("Active");
   expect(lit.buds[2].credit).toBeGreaterThan(0.4);
+});
+
+test("the spreading bias respects the turn limit on a steep lateral", () => {
+  const tree = root();
+  const bud = tree.buds[2];
+  const heading = (angle: number) =>
+    new Vector3(Math.cos(angle * rad), Math.sin(angle * rad), 0);
+  bud.axis = heading(74);
+  bud.credit = 1;
+  const next = grow(
+    tree,
+    {
+      runId: tree.runId,
+      revision: tree.revision,
+      tick: tree.tick,
+      income: tree.segments.map(() => 0),
+      buds: tree.buds.filter(living).map((b) => ({
+        id: b.id,
+        axis: b === bud ? heading(39) : b.axis,
+        exposure: 1,
+        transmission: 1,
+        demand: 1,
+      })),
+    },
+    defaults,
+  );
+  const axis = next.segments[2].tip.subtract(tree.segments[1].tip).normalize();
+  expect(Math.acos(Vector3.Dot(axis, bud.axis)) / rad).toBeLessThanOrEqual(
+    35.001,
+  );
 });
 
 test("blocks crossing proposals", () => {

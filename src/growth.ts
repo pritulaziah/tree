@@ -106,7 +106,7 @@ function extend(tree: Tree, source: Bud, axis: Vector3, settings: Settings) {
   ) {
     return;
   }
-  const direction = shootDirection(source, parent, axis, order);
+  const direction = shootDirection(tree, source, parent, axis, order);
   const tip = parent.tip.add(direction.scale(length));
 
   if (intersectsWood(tree.segments, parent, tip)) {
@@ -135,35 +135,46 @@ function extend(tree: Tree, source: Bud, axis: Vector3, settings: Settings) {
 }
 
 function shootDirection(
+  tree: Tree,
   source: Bud,
   parent: Segment,
   axis: Vector3,
   order: number,
 ) {
-  const direction = axis.clone();
-
-  // Reinforce the trunk vertically while primary limbs spread away from it.
   if (order === 0) {
-    direction.addInPlace(Vector3.Up().scale(2.4)).normalize();
-  } else {
-    // Keep a lateral's outward momentum as the leading end turns toward light.
-    const previousAxis = source.axis;
-    direction.copyFrom(
-      Vector3.Lerp(
-        previousAxis,
-        direction,
-        order === 1 ? 0.13 : 0.29,
-      ).normalize(),
-    );
-    if (order === 1 && source.lateral) {
-      direction.y *= 0.72;
-    }
-    direction.normalize();
-    if (order === 1 && !source.lateral) {
-      const outward = new Vector3(parent.tip.x, 0, parent.tip.z).normalize();
-      direction.addInPlace(outward.scale(0.075)).normalize();
-    }
+    return axis.add(Vector3.Up().scale(2.4)).normalize();
   }
+
+  // Keep enough inertia to connect consecutive turns while letting the
+  // light and free-space samples change the course of a limb.
+  const direction = Vector3.Lerp(source.axis, axis, 0.52);
+  if (order === 1) {
+    // The first part of a scaffold spreads sideways. Release that bias
+    // gradually along the limb so the tip can bend up or around a gap.
+    let distance = 0;
+    let segment = parent;
+    while (segment.order === 1) {
+      const previous = tree.segments[segment.parentId - 1];
+      distance += Vector3.Distance(segment.tip, previous.tip);
+      segment = previous;
+    }
+    direction.y *= 1 - 0.54 * Math.exp(-distance / 0.48);
+  }
+
+  // The GPU limits its proposal before the scaffold bias is applied.
+  // Enforce the same cone on the actual extension of a steep bud.
+  direction.normalize();
+  const alignment = Vector3.Dot(source.axis, direction);
+  const limit = 35 * rad;
+  if (alignment < Math.cos(limit)) {
+    const tangent = direction
+      .subtract(source.axis.scale(alignment))
+      .normalize();
+    return source.axis
+      .scale(Math.cos(limit))
+      .add(tangent.scale(Math.sin(limit)));
+  }
+
   return direction;
 }
 

@@ -1,7 +1,7 @@
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { Controller } from "../src/controller";
-import { living } from "../src/model";
+import { living, Vector3 } from "../src/model";
 import { defaults } from "../src/maple";
 import { Fields } from "../src/gpu/fields";
 import { PLAYBACK_TICK_MS, TICKS_PER_YEAR } from "../src/time";
@@ -64,6 +64,50 @@ test("matching commands reproduce growth", async () => {
       ),
     );
   }
+});
+
+test("primary limbs curve as new shoots respond to their surroundings", async () => {
+  const { segments } = await run(
+    new Controller(fields, defaults),
+    12 * TICKS_PER_YEAR,
+  );
+  const limbs = new Map<number, Vector3[]>();
+  const turns: number[] = [];
+
+  for (const segment of segments) {
+    if (segment.order !== 1) {
+      continue;
+    }
+
+    const parent = segments[segment.parentId - 1];
+    const path = limbs.get(parent.id) ?? [parent.tip];
+    limbs.delete(parent.id);
+    if (path.length > 1) {
+      const incoming = parent.tip.subtract(path[path.length - 2]).normalize();
+      const outgoing = segment.tip.subtract(parent.tip).normalize();
+      const cosine = Math.min(1, Vector3.Dot(incoming, outgoing));
+      turns.push((Math.acos(cosine) * 180) / Math.PI);
+    }
+    path.push(segment.tip);
+    limbs.set(segment.id, path);
+  }
+
+  // Local turns alone could also describe a zigzag along a straight line.
+  // Check how far the nodes bow away from the base-to-tip chord as well.
+  const curved = [...limbs.values()].filter((path) => {
+    const chord = path[path.length - 1].subtract(path[0]);
+    return (
+      path.length >= 9 &&
+      path.some(
+        (point) =>
+          Vector3.Cross(point.subtract(path[0]), chord).length() >
+          0.05 * chord.lengthSquared(),
+      )
+    );
+  });
+  expect(turns.reduce((a, b) => a + b, 0) / turns.length).toBeGreaterThan(3);
+  expect(Math.max(...turns)).toBeLessThanOrEqual(35.001);
+  expect(curved.length).toBeGreaterThanOrEqual(3);
 });
 
 test("young maples branch on both sides of opposite bud pairs", async () => {
