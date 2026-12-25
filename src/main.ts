@@ -3,11 +3,13 @@ import { recordFrame } from "./metrics";
 import { drawDebug } from "./view/debug";
 import { createTreeView } from "./view/tree";
 import { createEnvironment } from "./view/environment";
+import { CameraControls } from "./view/camera";
 import { Controller } from "./controller";
 import { Fields } from "./gpu/fields";
 import { defaults } from "./maple";
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { openScene } from "./scene";
+import { mountPanel } from "./panel";
 
 const message = document.querySelector<HTMLElement>("#message")!;
 const canvas = document.querySelector("canvas")!;
@@ -34,32 +36,49 @@ async function start(): Promise<void> {
     const fields = new Fields(engine as WebGPUEngine);
     const controller = new Controller(fields, defaults);
     const drawTree = createTreeView(scene);
-    const updateEnvironment = createEnvironment(scene);
+    const camera = new CameraControls(scene);
+    const updateEnvironment = createEnvironment(scene, camera);
 
-    // The scene can start rendering while the Inspector bundle downloads.
-    let detachInspector = () => {};
-    void import("./inspector").then(({ attachInspector }) => {
-      if (!scene.isDisposed) {
-        detachInspector = attachInspector(scene, controller);
-      }
-    });
+    const detachPanel = mountPanel(
+      document.querySelector("main")!,
+      controller,
+      camera,
+    );
+    // Keep the developer tool out of the release graph and off by default.
+    if (
+      import.meta.env.DEV &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
+      new URLSearchParams(location.search).has("inspector")
+    ) {
+      void import("@babylonjs/inspector")
+        .then(({ ShowInspector }) => {
+          if (!scene.isDisposed) {
+            const inspector = ShowInspector(scene);
+            scene.onDisposeObservable.addOnce(() => void inspector.dispose());
+          }
+        })
+        .catch((error) =>
+          console.error("Could not open Babylon.js Inspector", error),
+        );
+    }
 
     const suspend = () => controller.suspend();
     document.addEventListener("visibilitychange", suspend);
-    const resize = () => engine.resize();
-    window.addEventListener("resize", resize);
+    // Hiding the panel resizes the canvas without resizing the window.
+    const resize = new ResizeObserver(() => engine.resize());
+    resize.observe(canvas);
 
     // A lost device invalidates all GPU state. Keep the settings for Restart.
-    void (engine as WebGPUEngine)._device.lost.then(async () => {
+    void (engine as WebGPUEngine)._device.lost.then(() => {
       if (scene.isDisposed) {
         return;
       }
       Object.assign(defaults, controller.state.settings);
-      await detachInspector();
+      detachPanel();
       controller.invalidate();
       document.removeEventListener("visibilitychange", suspend);
       fields.dispose();
-      window.removeEventListener("resize", resize);
+      resize.disconnect();
       engine.stopRenderLoop();
       engine.dispose();
       showStartupError(

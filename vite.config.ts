@@ -22,19 +22,29 @@ const chromium = {
 export default defineConfig({
   // Keep built asset URLs relative so GitHub Pages can serve the app from a subpath.
   base: "./",
-  build: {
-    rolldownOptions: {
-      onwarn(warn, log) {
-        if (
-          warn.code === "MODULE_LEVEL_DIRECTIVE" &&
-          warn.message.includes("use client")
-        ) {
-          return;
+  plugins: [
+    {
+      name: "check-production-dependencies",
+      apply: "build",
+      generateBundle(_, bundle) {
+        // Check lazy chunks too. A dynamic import alone still ships its dependencies.
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type !== "chunk") {
+            continue;
+          }
+          for (const id of chunk.moduleIds) {
+            if (
+              /\/node_modules\/(?:@babylonjs\/inspector|react|react-dom)\//.test(
+                id.replaceAll("\\", "/"),
+              )
+            ) {
+              this.error("Developer UI found in production bundle: " + id);
+            }
+          }
         }
-        log(warn);
       },
     },
-  },
+  ],
   test: {
     projects: [
       { test: { name: "unit", include: ["tests/**/*.test.ts"] } },

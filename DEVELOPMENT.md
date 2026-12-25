@@ -12,8 +12,8 @@ npx playwright install chromium
 npm run dev
 ```
 
-Open the localhost URL from Vite. Look for a shoot and the **Simulation**
-pane. If startup reports that WebGPU is required, check hardware
+Open the localhost URL from Vite. Look for a shoot and the simulation
+panel. If startup reports that WebGPU is required, check hardware
 acceleration and WebGPU availability in the browser. The application
 requires a compute-capable adapter and has no WebGL fallback.
 
@@ -30,8 +30,18 @@ Follow a single growth step through the application.
 3. [Growth](src/growth.ts) allocates resources and updates the tree.
    Change species defaults in [maple.ts](src/maple.ts).
 4. [Tree geometry](src/view/tree.ts) and [environment](src/view/environment.ts)
-   display committed state. [Inspector](src/inspector.tsx) provides the
-   React controls for Babylon.js Inspector V2.
+   display committed state. [Panel bindings](src/panel.ts) connect
+   [native HTML controls](src/panel.html) to the controller and camera.
+
+## Inspect a local scene
+
+Append `?inspector` to the Vite development URL on localhost, 127.0.0.1
+or [::1] to load Babylon.js Inspector V2. Remove the flag and reload
+to return to the normal app. The simulation panel works independently.
+
+npm installs React and React DOM as development peers of Inspector.
+Keep them out of the application UI. The production build checks every
+output chunk for Inspector and its React runtime, including lazy chunks.
 
 ## Run checks
 
@@ -41,10 +51,10 @@ available and the window visible during performance measurements.
 
 | Command | What it checks |
 | --- | --- |
-| `npm run lint` | Oxlint checks for TypeScript, TSX and the Vite config |
+| `npm run lint` | Oxlint checks for TypeScript and the Vite config |
 | `npm run format:check` | Prettier formatting without modifying files |
 | `npm test` | Model, growth and controller unit tests |
-| `npm run browser` | WebGPU, playback, rendering and Inspector |
+| `npm run browser` | WebGPU, playback, rendering and native controls |
 | `npm run reference` | Camera views, repeated resets and overload |
 | `npm run reference:timing` | Three five-minute runs and speed samples |
 | `npm run build` | TypeScript checks and production output in `dist/` |
@@ -53,7 +63,7 @@ Use braces for every branch and loop, including single statements.
 Run `npm run lint:fix` to apply safe Oxlint fixes and format the result.
 Nested statements may need another pass.
 
-Run `npm run format` to apply Prettier to TypeScript, TSX, CSS, HTML and
+Run `npm run format` to apply Prettier to TypeScript, CSS, HTML and
 JSON. The CLI respects [.gitignore](.gitignore) and
 [.prettierignore](.prettierignore). Markdown, WGSL and the npm lockfile
 stay unchanged.

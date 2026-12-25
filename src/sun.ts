@@ -37,7 +37,7 @@ function staticDirection(settings: Settings): Vector3 {
   const elevation = settings.elevation * rad;
   const horizontal = Math.cos(elevation);
 
-  // The Inspector measures azimuth clockwise from north (-Z) toward east (+X).
+  // The sun controls measure azimuth clockwise from north (-Z) toward east (+X).
   return new Vector3(
     Math.sin(azimuth) * horizontal,
     Math.sin(elevation),

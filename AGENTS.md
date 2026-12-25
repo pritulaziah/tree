@@ -12,13 +12,14 @@
 ## Project Overview
 
 Maple is a browser simulation for observing how light and competition
-shape a growing tree. The observer adjusts conditions in Inspector V2
+shape a growing tree. The observer adjusts conditions in a native HTML panel
 and can replay a seeded run.
 
 ## Technical Context
 
 Use strict TypeScript targeting ES2022, Vite, Babylon.js WebGPU and WGSL.
-React powers the Inspector extension. State lives in browser memory.
+Use native HTML, CSS and TypeScript for the panel. Keep Babylon.js Inspector
+and its React peers in local development only. State lives in browser memory.
 Vitest runs unit tests and uses Playwright for Chromium checks. See
 [DEVELOPMENT.md](DEVELOPMENT.md) for the tested Node version and setup.
 
@@ -39,8 +40,10 @@ Vitest runs unit tests and uses Playwright for Chromium checks. See
 │   ├── gpu/              # Buffer management, dispatch and compute kernels
 │   ├── growth.ts         # Energy allocation and topology
 │   ├── view/             # Geometry, materials, sky and debug layers
-│   ├── inspector.tsx     # Simulation pane
-│   ├── inspector.css     # Styles for the Inspector shadow root
+│   │   └── camera.ts     # Follow and Free orbit controls
+│   ├── panel.ts          # Native control bindings and subscription
+│   ├── panel.html        # Simulation panel markup
+│   ├── panel.css         # Responsive panel layout
 │   └── metrics.ts        # Frame and simulation measurements
 ├── tests/                # Unit, browser and reference scenarios
 ├── reports/              # Recorded validation results
@@ -84,7 +87,7 @@ camera, frame rate and debug switches independent of growth decisions.
 ### Architecture
 
 Keep topology and resource allocation in TypeScript. Use WGSL for custom
-shading and GPU field evaluation. Route Inspector actions through the
+shading and GPU field evaluation. Route simulation actions through the
 controller. Draw only committed revisions and discard stale readbacks
 after a reset.
 
@@ -117,7 +120,7 @@ seeded runs at matching ticks and record effective command order.
 ### Dependency Management
 
 Use npm and keep `package-lock.json` aligned with `package.json`. Verify
-the compute probe and Inspector when updating Babylon.js packages.
+the compute probe, panel and local Inspector when updating Babylon.js packages.
 
 ### Configuration & Documentation
 

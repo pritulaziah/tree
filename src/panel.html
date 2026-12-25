@@ -1,0 +1,76 @@
+<button id="show-controls" hidden>Show controls · H</button>
+<aside class="maple" aria-label="Simulation">
+  <div class="row">
+    <small id="status"></small>
+    <button id="hide-controls" aria-keyshortcuts="H">Hide · H</button>
+  </div>
+  <h2>Maple</h2>
+  <div class="readout row">
+    <div><small>Age</small><br /><span id="age"></span></div>
+    <div><small>Height</small><br /><span id="height"></span></div>
+    <div><small>Leaves</small><br /><span id="leaves"></span></div>
+  </div>
+  <div class="row">
+    <button id="play"></button>
+    <button id="step">Step</button>
+    <select id="speed" aria-label="Speed"></select>
+  </div>
+  <small id="lag"></small>
+  <p id="error" role="alert" hidden></p>
+
+  <details open>
+    <summary>Playback</summary>
+    <label
+      >Seed <input id="seed" type="number" min="0" max="4294967295" required
+    /></label>
+    <div class="row">
+      <button id="reset">Reset</button>
+      <button id="randomize">Randomize</button>
+    </div>
+    <label
+      >Target age
+      <input id="years" type="number" value="40" min="0" step="any" required
+    /></label>
+    <div class="row">
+      <progress aria-label="Growth progress" hidden></progress>
+      <button id="advance">Advance</button>
+    </div>
+  </details>
+
+  <details open>
+    <summary>Camera</summary>
+    <label
+      >Mode
+      <select id="camera" aria-label="Camera mode">
+        <option>Follow</option>
+        <option>Free</option>
+      </select>
+    </label>
+    <div class="row">
+      <button id="frame">Frame Tree</button>
+      <button id="reset-view">Reset View</button>
+    </div>
+  </details>
+
+  <details id="growth"><summary>Growth</summary></details>
+  <details id="tropisms"><summary>Tropisms</summary></details>
+  <details id="space"><summary>Space</summary></details>
+  <details id="sun">
+    <summary>Sun</summary>
+    <label
+      >Mode
+      <select id="sun-mode" aria-label="Sun mode">
+        <option>Dynamic</option>
+        <option>Static</option>
+      </select>
+    </label>
+    <div id="dynamic"></div>
+    <div id="static"></div>
+  </details>
+  <details id="appearance"><summary>Appearance</summary></details>
+  <details id="layers"><summary>Layers</summary></details>
+  <details>
+    <summary>Statistics</summary>
+    <p id="statistics"></p>
+  </details>
+</aside>

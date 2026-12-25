@@ -5,10 +5,16 @@ body {
   font: 15px/1.5 system-ui;
 }
 
-canvas {
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+main > canvas {
   display: block;
   width: 100%;
-  height: 100dvh;
+  height: 100%;
   outline: none;
   touch-action: none;
 }

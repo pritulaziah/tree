@@ -34,11 +34,14 @@ The simulation runs in your browser and needs no account.
 
 ## Controls
 
-- Drag to orbit, right-drag to pan and scroll to zoom. The camera frames
-  the tree until you take control. Reset preserves your manual view.
+- Drag to orbit, right-drag to pan and scroll to zoom. **Camera → Follow**
+  keeps your relative zoom and pan as the tree grows. Choose **Free** to
+  keep a fixed view through growth and resets.
+- **Frame Tree** fits the maple from the current angle. **Reset View**
+  also restores the starting angle. Neither changes the camera mode.
 - Use **Pause** and **Step** to inspect one growth decision at a time.
-- Open **Debug** to see buds, attraction points and growth vectors.
-- Press **H** outside an input to hide or restore the Inspector.
+- Open **Layers** to see buds, attraction points and growth vectors.
+- Press **H** outside an input to hide or restore the simulation controls.
 
 ## Documentation
 

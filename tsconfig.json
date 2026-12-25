@@ -5,8 +5,7 @@
     "moduleResolution": "Bundler",
     "strict": true,
     "skipLibCheck": true,
-    "types": ["vite/client", "node", "@webgpu/types"],
-    "jsx": "react-jsx"
+    "types": ["vite/client", "node", "@webgpu/types"]
   },
   "include": ["src", "tests", "vite.config.ts"]
 }
