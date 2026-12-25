@@ -32,19 +32,20 @@ Vitest runs unit tests and uses Playwright for Chromium checks. See
 │   ├── main.ts           # Application and device lifecycle
 │   ├── scene.ts          # WebGPU startup and orbit camera
 │   ├── controller.ts     # Clock, commands and publication of snapshots
-│   ├── time.ts           # Fixed tick duration and ticks per model year
+│   ├── time.ts           # Biological ticks, playback speeds and seasons
 │   ├── model.ts          # Tree identities and validation
 │   ├── maple.ts          # Species and simulation defaults
-│   ├── sun.ts            # Shared biological and visual sun
+│   ├── phenology.ts      # Seasonal light, growth rates and leaf opening
 │   ├── space.ts          # Attraction points
 │   ├── gpu/              # Buffer management, dispatch and compute kernels
 │   ├── growth.ts         # Energy allocation and topology
 │   ├── view/             # Geometry, materials, sky and debug layers
-│   │   └── camera.ts     # Follow and Free orbit controls
+│   │   ├── camera.ts     # Follow and Free orbit controls
+│   │   └── seasons.ts    # Seasonal lighting and leaf visibility
 │   ├── ui/
 │   │   ├── App.tsx        # Overlay lifecycle, theme and shortcuts
 │   │   ├── Hud.tsx        # Tree statistics
-│   │   ├── Playback.tsx   # Pause, resume and speed
+│   │   ├── Playback.tsx   # Pause, seasonal timeline and speed
 │   │   ├── Parameters.tsx # Lazy settings editor
 │   │   ├── snapshot.ts    # Cached view of committed state
 │   │   └── overlay.css    # Responsive layout above the canvas

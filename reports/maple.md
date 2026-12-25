@@ -1,5 +1,7 @@
 # Maple validation
 
+These measurements predate seasonal growth and diffuse canopy lighting. The current reference run uses 4× playback for 40 years. Rerun the timing suite before using the numbers below to estimate current performance.
+
 ## Reproduction
 
 The measurements use the implementation on top of local revision `d44d6aa` with the package lock in this checkout. Babylon.js 9.40.0 ran on Windows x64, Chromium 161 (headed Playwright), NVIDIA Blackwell, WebGPU. The render surface measured 1920 × 1080 at pixel ratio 1. The reference scene runs the same controller, shaders, tree geometry and environment as the app. Inspector is excluded from the timing loop. Hardware, browser, refresh rate and competing loads affect these measurements.

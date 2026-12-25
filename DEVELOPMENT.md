@@ -21,15 +21,25 @@ requires a compute-capable adapter and has no WebGL fallback.
 Follow a single growth step through the application.
 
 1. [Controller](src/controller.ts) applies commands and schedules a fixed
-   100 ms step. [Sun](src/sun.ts) supplies the light direction.
+   growth step. At 1×, each step takes 400 ms of playback.
+   [Time](src/time.ts) defines the four speeds and 75 steps per year.
 2. [GPU fields](src/gpu/fields.ts) and [steering](src/gpu/steering.ts)
    dispatch WebGPU Shading Language (WGSL) kernels through Babylon.js.
+   [Transmission](src/gpu/transmission.wgsl) scans the canopy from top
+   to bottom. [Exposure](src/gpu/exposure.wgsl) applies seasonal light
+   and compares adjacent cells to find brighter openings.
    Check the [compute contract](.sdd/specs/006-gpu-compute.md) when
    changing a buffer layout.
 3. [Growth](src/growth.ts) allocates resources and updates the tree.
+   [Phenology](src/phenology.ts) defines seasonal light, growth rates and the
+   opening schedule for each leaf. Growth uses the destination tick.
+   The next GPU dispatch receives only leaves with positive open area.
    Change species defaults in [maple.ts](src/maple.ts).
 4. [Tree geometry](src/view/tree.ts) and [environment](src/view/environment.ts)
-   display committed state. The [React overlay](src/ui/App.tsx) reads
+   display committed state. [Seasons](src/view/seasons.ts) samples the same
+   opening schedule at the displayed phase. Previewing another season
+   leaves biological area, reserves and bud credits unchanged.
+   The [React overlay](src/ui/App.tsx) reads
    [cached summaries](src/ui/snapshot.ts) with `useSyncExternalStore`.
    Simulation changes go through the controller and camera actions go
    directly to the orbit controls. Keep the frame loop outside React.
@@ -70,7 +80,7 @@ available and the window visible during performance measurements.
 | `npm test` | Model, growth and controller unit tests |
 | `npm run browser` | WebGPU, playback, rendering and Fluent controls |
 | `npm run reference` | Camera views, repeated resets and overload |
-| `npm run reference:timing` | Three five-minute runs and speed samples |
+| `npm run reference:timing` | Three five-minute runs at 4× and speed samples |
 | `npm run build` | TypeScript checks and production output in `dist/` |
 
 Use braces for every branch and loop, including single statements.
