@@ -108,11 +108,58 @@ export function createTreeView(scene: Scene) {
     lastSignature = signature;
 
     const resize = segmentCount !== tree.segments.length;
-    const { tips, frames } = updateWood(state, wood, woodShadow, resize);
+    const { tips, frames, tangents } = updateWood(
+      state,
+      wood,
+      woodShadow,
+      resize,
+    );
     segmentCount = tree.segments.length;
 
-    updateLeaves(state, leaves, leafShadow, tips, frames, matrix);
+    updateLeaves(state, leaves, leafShadow, tips, frames, tangents, matrix);
   };
+}
+
+const SIDES = 9;
+const RINGS = 4;
+
+// A duplicated seam vertex keeps the bark texture continuous around a ring.
+const circle = Array.from({ length: SIDES + 1 }, (_, side) => {
+  const angle = (side / SIDES) * 2 * Math.PI;
+  return { x: Math.cos(angle), y: Math.sin(angle) };
+});
+
+function woodPath(state: Snapshot) {
+  const { tree, fraction } = state;
+  const tips: Vector3[] = [];
+  const tangents: Vector3[] = [];
+  const radii = new Float64Array(tree.segments.length);
+
+  for (const [i, segment] of tree.segments.entries()) {
+    const parent = segment.parentId - 1;
+    const base = tips[parent] ?? Vector3.Zero();
+    const emerging = segment.birthTick === tree.tick && tree.tick > 0;
+    const progress = emerging ? fraction : 1;
+    tips.push(
+      emerging ? Vector3.Lerp(base, segment.tip, progress) : segment.tip,
+    );
+    const oldRadius = state.previous.segments[i]?.radius ?? 0.001;
+    radii[i] = oldRadius + (segment.radius - oldRadius) * fraction;
+
+    // Use the full chord even at zero length. Only a continuation can turn
+    // its parent's tangent, and its influence grows with the new shoot.
+    const axis = segment.tip.subtract(base).normalize();
+    tangents.push(axis);
+    if (tree.segments[parent]?.order === segment.order) {
+      tangents[parent] = Vector3.Lerp(
+        tangents[parent],
+        axis,
+        progress * 0.5,
+      ).normalize();
+    }
+  }
+
+  return { tips, tangents, radii };
 }
 
 // Both rings and petioles use the interpolated tips so they stay connected.
@@ -122,87 +169,106 @@ function updateWood(
   woodShadow: Mesh,
   resize: boolean,
 ) {
-  const { tree, fraction } = state;
-  const segments = tree.segments;
-
-  // Repeat the first vertex at the UV seam to wrap the bark texture.
-  const sides = 9;
-  const stride = sides + 1;
-  const vertexCount = segments.length * 2 * stride;
+  const { segments } = state.tree;
+  const { tips, tangents, radii } = woodPath(state);
+  const stride = circle.length;
+  const vertexCount = segments.length * RINGS * stride;
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(positions.length);
-
   const uv = resize ? new Float32Array(vertexCount * 2) : null;
   const indices: number[] = [];
-  const tips: Vector3[] = [];
   const frames: Vector3[] = [];
 
   for (const [i, segment] of segments.entries()) {
-    const parent = segments[segment.parentId - 1];
-    const base = tips[segment.parentId - 1] ?? Vector3.Zero();
-    const tip =
-      segment.birthTick === tree.tick && tree.tick
-        ? Vector3.Lerp(base, segment.tip, fraction)
-        : segment.tip;
-    tips.push(tip);
+    const parent = segment.parentId - 1;
+    const base = tips[parent] ?? Vector3.Zero();
+    const tip = tips[i];
+    const continues = segments[parent]?.order === segment.order;
+    const length = Vector3.Distance(base, tip);
+    const end = tangents[i];
+    let start = end;
+    let baseRadius = radii[i] * 1.55;
 
-    // Transport the parent frame along the limb to avoid sudden twists.
-    const axis = segment.tip.subtract(base).normalize();
-    const parentRight = frames[segment.parentId - 1] ?? Vector3.Right();
-    const depth = Vector3.Cross(axis, parentRight).normalize();
-    const right = Vector3.Cross(depth, axis).normalize();
-    frames.push(right);
+    if (continues) {
+      start = tangents[parent];
+      baseRadius = radii[parent];
+    } else if (parent >= 0) {
+      // Turn out of the parent through a short, slightly flared collar.
+      const chord = segment.tip.subtract(base).normalize();
+      start = Vector3.Lerp(chord, tangents[parent], 0.32).normalize();
+      baseRadius = radii[i] * 1.2;
+    } else {
+      start = Vector3.Up();
+    }
 
-    const radius =
-      segment.radius -
-      (1 - fraction) *
-        (segment.radius - (state.previous.segments[i]?.radius ?? 0.001));
-    const continuesParent = parent && parent.order === segment.order;
+    const incoming = start.scale(length);
+    const outgoing = end.scale(length);
+    let right = frames[parent] ?? Vector3.Right();
+    for (let ring = 0; ring < RINGS; ring++) {
+      const t = ring / (RINGS - 1);
+      const center = Vector3.Hermite(base, incoming, tip, outgoing, t);
+      const axis =
+        length > 1e-8
+          ? Vector3.Hermite1stDerivative(
+              base,
+              incoming,
+              tip,
+              outgoing,
+              t,
+            ).normalize()
+          : start;
 
-    for (let sideIndex = 0; sideIndex <= sides; sideIndex++) {
-      const theta = (sideIndex / sides) * 2 * Math.PI;
-      const radial = right
-        .scale(Math.cos(theta))
-        .add(depth.scale(Math.sin(theta)));
-      const vertex = 2 * i * stride + sideIndex;
-      const parentRingOffset = continuesParent
-        ? 3 * ((segment.parentId * 2 - 1) * stride + sideIndex)
-        : -1;
+      // Transport the frame along the curve. An almost parallel lateral
+      // needs a fresh reference to keep its ring from collapsing.
+      let depth = Vector3.Cross(axis, right);
+      if (depth.lengthSquared() < 1e-8) {
+        depth = Vector3.Cross(
+          axis,
+          Math.abs(axis.y) < 0.9 ? Vector3.Up() : Vector3.Right(),
+        );
+      }
+      depth.normalize();
+      right = Vector3.Cross(depth, axis).normalize();
+      const radius = baseRadius + (radii[i] - baseRadius) * t;
+      const first = (i * RINGS + ring) * stride;
 
-      // Reuse the exact upper ring along an axis. Side branches start with a collar.
-      if (continuesParent) {
-        for (let component = 0; component < 3; component++) {
-          positions[vertex * 3 + component] =
-            positions[parentRingOffset + component];
-          normals[vertex * 3 + component] =
-            normals[parentRingOffset + component];
-        }
+      if (ring === 0 && continues) {
+        // Keep the seam exact even when the frames differ by a rounding error.
+        const from = ((parent + 1) * RINGS - 1) * stride * 3;
+        positions.copyWithin(first * 3, from, from + stride * 3);
+        normals.copyWithin(first * 3, from, from + stride * 3);
       } else {
-        base
-          .add(radial.scale(radius * (i === 0 ? 1.55 : 1.2)))
-          .toArray(positions, vertex * 3);
-        radial.toArray(normals, vertex * 3);
+        for (let side = 0; side < stride; side++) {
+          const { x, y } = circle[side];
+          const offset = (first + side) * 3;
+          normals[offset] = right.x * x + depth.x * y;
+          normals[offset + 1] = right.y * x + depth.y * y;
+          normals[offset + 2] = right.z * x + depth.z * y;
+          positions[offset] = center.x + radius * normals[offset];
+          positions[offset + 1] = center.y + radius * normals[offset + 1];
+          positions[offset + 2] = center.z + radius * normals[offset + 2];
+        }
       }
 
-      tip.add(radial.scale(radius)).toArray(positions, (vertex + stride) * 3);
-      radial.toArray(normals, (vertex + stride) * 3);
-
       if (uv) {
-        uv[2 * vertex] = uv[2 * (vertex + stride)] = sideIndex / sides;
-        uv[2 * vertex + 1] = base.y;
-        uv[2 * (vertex + stride) + 1] = segment.tip.y;
-        if (sideIndex < sides) {
-          indices.push(
-            vertex,
-            vertex + 1,
-            vertex + stride,
-            vertex + stride,
-            vertex + 1,
-            vertex + stride + 1,
-          );
+        for (let side = 0; side < stride; side++) {
+          const vertex = first + side;
+          uv[2 * vertex] = side / SIDES;
+          uv[2 * vertex + 1] = base.y + t * (segment.tip.y - base.y);
+          if (ring < RINGS - 1 && side < SIDES) {
+            indices.push(
+              vertex,
+              vertex + 1,
+              vertex + stride,
+              vertex + stride,
+              vertex + 1,
+              vertex + stride + 1,
+            );
+          }
         }
       }
     }
+    frames.push(right);
   }
 
   // UVs and indices stay fixed while only length and thickness change.
@@ -218,7 +284,7 @@ function updateWood(
     }
   }
 
-  return { tips, frames };
+  return { tips, frames, tangents };
 }
 
 function updateLeaves(
@@ -227,6 +293,7 @@ function updateLeaves(
   leafShadow: Mesh,
   tips: Vector3[],
   frames: Vector3[],
+  tangents: Vector3[],
   matrix: Matrix,
 ) {
   const { tree, fraction } = state;
@@ -240,14 +307,13 @@ function updateLeaves(
     const i = leaf.segmentId - 1;
     const segment = segments[i];
     const attachment = tips[i];
-    const base = tips[segment.parentId - 1];
 
     const age = tree.tick - segment.birthTick + fraction;
     const { seed, open, size, visible } = leafAppearance(state, leaf);
     if (!visible) {
       continue;
     }
-    const axis = segment.tip.subtract(base).normalize();
+    const axis = tangents[i];
 
     // Unfold opposite leaves around the same branch frame used by the wood.
     const right = frames[i]

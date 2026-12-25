@@ -186,11 +186,12 @@ test("joins consecutive rings", async () => {
 
   expect(trunk.getTotalVertices()).toBeGreaterThan(24);
   const before = trunk.getVerticesData("position")!.slice();
-  const width = before.length / (2 * controller.state.tree.segments.length);
+  const block = before.length / controller.state.tree.segments.length;
+  const width = 10 * 3; // Nine sides plus a repeated vertex at the UV seam.
   // The leader's upper ring is also the base of its first internode.
 
-  expect(Array.from(before.slice(width, width * 2))).toEqual(
-    Array.from(before.slice(width * 2, width * 3)),
+  expect(Array.from(before.slice(block - width, block))).toEqual(
+    Array.from(before.slice(block, block + width)),
   );
   const leaves = scene.getMeshByName("Leaves") as Mesh;
   const matrix = leaves.thinInstanceGetWorldMatrices()[0];
@@ -222,6 +223,45 @@ test("joins consecutive rings", async () => {
   expect(scene.getMeshByName("Leaf shadow")!.isEnabled()).toBe(true);
   expect(controller.state.tree.tick).toBe(age);
   scene.getEngine().dispose();
+});
+
+test("wood curves through a bend and the shadow follows the same surface", async () => {
+  const scene = await openScene(document.createElement("canvas"));
+  const engine = scene.getEngine();
+  try {
+    const controller = new Controller(
+      new Fields(engine as WebGPUEngine),
+      defaults,
+    );
+    const state = controller.state;
+    const base = state.tree.segments[0];
+    const tip = base.tip.add(new Vector3(0.06, 0.1, 0));
+    state.tree.segments.push({ ...base, id: 2, parentId: 1, tip });
+    state.fraction = 1;
+    createTreeView(scene)(state);
+    const positions = scene.getMeshByName("Wood")!.getVerticesData("position")!;
+    const stride = 30;
+    const rings = positions.length / (2 * stride);
+    function center(ring: number) {
+      const point = Vector3.Zero();
+      for (let side = 0; side < 9; side++) {
+        point.addInPlace(
+          Vector3.FromArray(positions, ring * stride + side * 3),
+        );
+      }
+      return point.scale(1 / 9);
+    }
+
+    expect(rings).toBeGreaterThan(2);
+    expect(Math.abs(center(Math.floor(rings / 2)).x)).toBeGreaterThan(0.001);
+    expect(Vector3.Distance(center(rings - 1), base.tip)).toBeLessThan(1e-6);
+    expect(Vector3.Distance(center(2 * rings - 1), tip)).toBeLessThan(1e-6);
+    expect(
+      scene.getMeshByName("Wood shadow")!.getVerticesData("position"),
+    ).toEqual(positions);
+  } finally {
+    engine.dispose();
+  }
 });
 
 test("develops a spreading maple crown", async () => {
