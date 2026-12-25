@@ -35,8 +35,12 @@ The simulation runs in your browser and needs no account.
 
 ## Controls
 
-Read age, height, branches and visible leaves at the top left. Open **Parameters**
-at the top right to edit settings. Drag a slider or type a value and press Enter.
+Read age, height, branches and visible leaves at the top left. **Branches**
+starts at zero. Each new side shoot counts once, including forks on existing
+branches. Extending the trunk or an existing branch leaves the count unchanged.
+
+Open **Parameters** at the top right to edit settings. Drag a slider or
+type a value and press Enter.
 
 - Drag to orbit, right-drag to pan and scroll to zoom. **Camera → Follow**
   keeps your relative zoom and pan as the tree grows. Choose **Free** to
@@ -66,6 +70,8 @@ In spring, the maple draws on stored energy to open buds and extend
 shoots. The trunk thickens fastest in summer. New branches stop forming
 in autumn as the leaves turn and drop. In winter, the tree ages and uses
 a little stored energy. Its branches and trunk stay the same size.
+Opening leaves and thickening wood both consume stored energy. If the tree
+runs out of energy while bare, it cannot open new leaves to recover.
 
 The model uses average seasonal light. It peaks in early summer and
 falls to zero by winter. Only open leaves collect energy and shade

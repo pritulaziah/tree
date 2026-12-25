@@ -18,7 +18,7 @@ export function Hud({ summary }: { summary: Summary }) {
         </div>
         <div>
           <dt>Branches</dt>
-          <dd>{summary.axes}</dd>
+          <dd>{summary.branches}</dd>
         </div>
         <div>
           <dt>Leaves</dt>

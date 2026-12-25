@@ -27,6 +27,7 @@ test("season preview, speed and camera controls survive hiding the overlay", asy
     expect(
       Array.from(hud.querySelectorAll("dt"), (label) => label.textContent),
     ).toEqual(["Age", "Height", "Branches", "Leaves"]);
+    expect(hud.querySelectorAll("dd")[2].textContent).toBe("0");
     expect(hud.textContent).not.toMatch(/Maple|Running|Paused/);
 
     const playback = document.querySelector(".playback")!;

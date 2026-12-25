@@ -8,19 +8,20 @@ function summarize(controller: Controller) {
   const { tree, settings, status, error, season } = controller.state;
   let height = 0;
   let leaves = 0;
-  let axes = 1;
+  let branches = 0;
 
   for (const segment of tree.segments) {
     height = Math.max(height, segment.tip.y);
+
+    // Only the first internode of a new lateral axis increases branch order.
+    const parent = tree.segments[segment.parentId - 1];
+    if (parent && segment.order > parent.order) {
+      branches++;
+    }
   }
   for (const leaf of tree.leaves) {
     if (leafAppearance(controller.state, leaf).visible) {
       leaves++;
-    }
-  }
-  for (const bud of tree.buds) {
-    if (bud.lateral && bud.state === "Spent") {
-      axes++;
     }
   }
 
@@ -31,7 +32,7 @@ function summarize(controller: Controller) {
     error,
     height,
     leaves,
-    axes,
+    branches,
     run: tree.runId,
     age: tree.tick / TICKS_PER_YEAR,
     tick: tree.tick,
