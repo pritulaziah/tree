@@ -1,6 +1,6 @@
 import type { Settings } from "./maple";
 import { initialTree, type Tree } from "./model";
-import { refill } from "./space";
+import { refill, woodClearance } from "./space";
 import { grow } from "./growth";
 import { sample, type DisplayFields } from "./gpu/steering";
 import type { Fields } from "./gpu/fields";
@@ -268,8 +268,19 @@ export class Controller {
         settings.radius,
         settings.kill,
       ].join();
-      const points =
-        cacheKey === this.pointsKey ? tree.points : refill(tree, settings);
+      let points = tree.points;
+      if (cacheKey !== this.pointsKey) {
+        points = refill(tree, settings);
+      } else if (
+        points.length &&
+        tree.segments.some(
+          (segment, i) => segment.radius !== state.previous.segments[i]?.radius,
+        )
+      ) {
+        // Thickness can consume an opening without changing the topology.
+        const isClear = woodClearance(tree, settings.kill);
+        points = points.filter(({ position }) => isClear(position));
+      }
 
       const input = { ...tree, points };
       const summary = await sample(this.fields, input, settings);
