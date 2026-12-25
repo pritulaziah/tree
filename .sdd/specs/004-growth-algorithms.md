@@ -29,6 +29,8 @@ Sample attractors in a moving neighborhood around living tips. Refill vacant cel
 
 For each bud average unit vectors to claimed points. Blend this mean with the previous axis, the local light gradient and world up. Start with weights 0.8, 1.0, 0.6 and 0.35 respectively. Normalize once, cap turns at 35 degrees per extension relative to the bud axis and preserve the old heading for a zero result. The axis of a lateral bud already incorporates its branch angle.
 
+A primary limb spreads away from the trunk near its base. As the shoot extends, let the influence of the initial spread fade so that steering can bend the tip toward open space and light. Preserve heading inertia and limit each turn relative to the bud heading. Use only the new extension to change the growth path. Established nodes stay fixed.
+
 With no claims, omit the space term. With uniform illumination, omit the gradient. These cases must not strand a seedling. Reserve enough initial energy for the first pair of leaves.
 
 ## Development

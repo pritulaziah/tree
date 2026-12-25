@@ -22,6 +22,10 @@ Run these checks after implementation. This document records expected behavior. 
 
 Test the clock, resource conservation, parent graph validation and command ordering with small TypeScript fixtures. Run compute checks on WebGPU with zero, one and padded workgroup counts. Mirror a free point between opposite buds, swap IDs and check that alignment wins. Preserve stable ties for identical bud headings. Reproduce an equal fraction of shade at intensities 1 and 2. Compare growth just above and below 1.2 m at the same local conditions. Check a full energy ledger including leaf opening, wood volume, reserve and bud credits. Follow an unlit seedling through multiple spring flushes after depletion. Compare several seeds at 5, 7 and 12 years for ordering bias and inspect the mature silhouette. Compare tiny hand-calculated cases instead of maintaining a second production solver. Distinguish visual review from numeric assertions in the results.
 
+## Branch curvature
+
+At year 12 with the default seed, compare the direction of successive primary internodes. Verify a visible mean turn above 3 degrees and no turn beyond the 35-degree steering limit. Check that multiple long limbs bow away from the straight line joining their ends. Retain the mature spread and first attachment checks. Inspect the mesh numerically at a controlled bend for an off-chord intermediate ring, a shared junction and stationary endpoints. Check the same geometry in the shadow mesh.
+
 ## Seasonal checks
 
 For FR-08, compare every winter tick against the last autumn geometry. Check the reserve debit, frozen bud credits, zero open area and zero GPU income at maximum intensity. Verify spring recovery, autumn suppression of lateral shoots and unchanged winter geometry even with fully funded buds. Repeat across multiple years.
