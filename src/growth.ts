@@ -305,8 +305,13 @@ function measureDemand(
     if (
       !living(bud) ||
       !Number.isFinite(
-        sample.exposure + sample.demand + sample.axis.length(),
+        sample.exposure +
+          sample.transmission +
+          sample.demand +
+          sample.axis.length(),
       ) ||
+      sample.transmission < 0 ||
+      sample.transmission > 1 ||
       sample.exposure < 0 ||
       sample.exposure > 1 ||
       sample.demand < 0
@@ -318,7 +323,7 @@ function measureDemand(
     // the light a neighbor in the open would receive this tick.
     if (availableLight > 0) {
       bud.stress =
-        sample.exposure < 0.15 * availableLight
+        sample.transmission < 0.15
           ? bud.stress + 1
           : Math.max(0, bud.stress - 2);
     }
@@ -384,7 +389,7 @@ function distributeGrowth(
     summary,
     settings,
     reserve,
-    Math.min(1, rates.light * settings.intensity),
+    rates.light * settings.intensity,
   );
 
   const pending: { bud: Bud; axis: Vector3 }[] = [];

@@ -19,7 +19,13 @@ export type Summary = {
   runId: number;
   tick: number;
   revision: number;
-  buds: { id: number; axis: Vector3; exposure: number; demand: number }[];
+  buds: {
+    id: number;
+    axis: Vector3;
+    exposure: number;
+    transmission: number;
+    demand: number;
+  }[];
   income: number[];
 };
 
@@ -46,7 +52,7 @@ export async function sample(
   await fields.pass(
     "ownership",
     ownership,
-    ["positions", "points", "owners"],
+    ["positions", "points", "owners", "axes"],
     pointCount,
   );
   await fields.pass(
@@ -92,6 +98,7 @@ export async function sample(
       axis: Vector3.FromArray(packed, 8 * i),
       exposure: packed[8 * i + 3],
       demand: packed[8 * i + 4],
+      transmission: packed[8 * i + 5],
     })),
     income: tree.segments.map((_, i) => packed[8 * budCount + 4 * i]),
   };

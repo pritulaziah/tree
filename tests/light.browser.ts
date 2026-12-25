@@ -7,6 +7,7 @@ import { defaults } from "../src/maple";
 import { seasonalLight } from "../src/phenology";
 import { yearPhase } from "../src/time";
 import { sample } from "../src/gpu/steering";
+import { grow } from "../src/growth";
 
 let fields: Fields;
 
@@ -84,6 +85,16 @@ test("zero intensity and winter both supply zero light even with open leaf fixtu
     );
     expect(summary.income).toEqual([0, 0]);
     expect(summary.buds[0].exposure).toBe(0);
+  }
+});
+
+test("shade stress depends on transmission even above unit intensity", async () => {
+  const tree = canopy(0.4, 0.6, 0.8, 1, 1.2, 1.4, 1.6);
+  tree.tick = 18;
+  for (const intensity of [1, 2]) {
+    const settings = { ...defaults, intensity };
+    const summary = await sample(fields, tree, settings);
+    expect(grow(tree, summary, settings).buds[0].stress).toBe(1);
   }
 });
 

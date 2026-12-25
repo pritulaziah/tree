@@ -35,8 +35,15 @@ fn main(@builtin(global_invocation_id) thread: vec3u) {
     let proposal = axis + space.xyz * 0.8 + params.lightWeight * light.xyz
         + vec3f(0, params.upwardBias, 0);
 
-    // Limit the advantage of crowded point samples to four claims per bud.
-    let demand = (0.05 + light.w) * (1.0 + min(4.0, space.w) * 0.16);
-    summary[bud * 2u] = vec4f(limitTurn(axis, proposal), light.w);
-    summary[bud * 2u + 1u] = vec4f(demand, 0, 0, 0);
+    // Compare shade before saturating exposure. Doubling the incident light
+    // cannot change the fraction transmitted through the same canopy.
+    var fraction = 1.0;
+    if (params.availableLight > 0.0) {
+        fraction = clamp(light.w / params.availableLight, 0.0, 1.0);
+    }
+
+    let exposureLevel = min(1.0, light.w);
+    let demand = (0.05 + exposureLevel) * (1.0 + min(4.0, space.w) * 0.16);
+    summary[bud * 2u] = vec4f(limitTurn(axis, proposal), exposureLevel);
+    summary[bud * 2u + 1u] = vec4f(demand, fraction, 0, 0);
 }

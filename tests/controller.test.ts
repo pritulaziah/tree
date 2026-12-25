@@ -15,7 +15,9 @@ function pending(step = false) {
       runId: tree.runId,
       tick: tree.tick,
       revision: tree.revision,
-      buds: [{ id: 1, axis: Vector3.Up(), exposure: 1, demand: 1 }],
+      buds: [
+        { id: 1, axis: Vector3.Up(), exposure: 1, transmission: 1, demand: 1 },
+      ],
       income: [0],
       display: null,
     } as any;
@@ -124,6 +126,7 @@ test.each([
             id: bud.id,
             axis: Vector3.Up(),
             exposure: 1,
+            transmission: 1,
             demand: 1,
           })),
           income: tree.segments.map(() => 0),

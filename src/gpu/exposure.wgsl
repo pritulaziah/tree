@@ -40,5 +40,6 @@ fn main(@builtin(global_invocation_id) thread: vec3u) {
         lightAt(position + dz) - lightAt(position - dz),
     );
 
-    exposure[slot] = vec4f(gradient, min(1.0, light));
+    // Preserve absolute light until the direction pass computes transmission.
+    exposure[slot] = vec4f(gradient, light);
 }

@@ -15,6 +15,7 @@ function advance(tree: Tree, dominance = 0.6, exposure = 1) {
         id: bud.id,
         axis: bud.axis,
         exposure,
+        transmission: exposure,
         demand: exposure,
       })),
       income: tree.segments.map(() => 0.01),

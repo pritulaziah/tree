@@ -19,7 +19,7 @@ beforeAll(async () => {
 afterAll(() => fields?.engine.dispose());
 const tree = initialTree(1, 1);
 
-test("nearest bud wins stable tie", async () => {
+test("identical headings break a true tie by stable ID", async () => {
   const pairedTree = initialTree(1, 1);
   // Place both buds at exactly the same tip so only their IDs break the tie.
   pairedTree.buds.push({ ...pairedTree.buds[0], id: 2 });
@@ -27,6 +27,24 @@ test("nearest bud wins stable tie", async () => {
   const result = await sample(fields, pairedTree, defaults);
 
   expect(result.buds[0].axis.x).toBeGreaterThan(result.buds[1].axis.x);
+});
+
+test("coincident buds claim openings in front of them regardless of ID", async () => {
+  for (const side of [-1, 1]) {
+    const pair = initialTree(42, 1);
+    pair.buds = [side, -side].map((x, i) => ({
+      ...pair.buds[0],
+      id: i + 1,
+      axis: new Vector3(x, 1, 0).normalize(),
+      lateral: true,
+    }));
+    for (const x of [-1, 1]) {
+      pair.points = [{ id: 1, position: new Vector3(x * 0.25, 0.45, 0) }];
+      const { buds } = await sample(fields, pair, defaults);
+      const winner = side === x ? 0 : 1;
+      expect(buds[winner].demand).toBeGreaterThan(buds[1 - winner].demand);
+    }
+  }
 });
 
 test("no claims keeps finite axis", async () => {
