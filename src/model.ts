@@ -27,6 +27,8 @@ export interface Bud {
   state: "Active" | "Dormant" | "Spent" | "Dead";
   /** Growing-season ticks spent under sustained shade. */
   stress: number;
+  /** Failed extensions including the first, unobstructed steering proposal. */
+  blockedAttempts?: number;
   lateral: boolean;
 }
 
@@ -115,13 +117,17 @@ export const living = (bud: Bud) =>
   bud.state === "Active" || bud.state === "Dormant";
 
 export const SHADE_DORMANCY_TICKS = 15;
+// Try the preferred heading and eight alternatives before retiring the site.
+export const MAX_ATTEMPTS = 9;
+export const obstructed = (bud: Bud) =>
+  (bud.blockedAttempts ?? 0) >= MAX_ATTEMPTS;
 export const MIN_LATERAL_SCORE = 0.15;
 
 // Even in full light, four claims cap GPU demand at 1.05 × 1.64.
 // Maturity, transmission and release are at most one. The remaining
 // age envelope only decreases, so an expired site can never win again.
 export function canClaimSpace(tree: Tree, bud: Bud) {
-  if (!living(bud) || bud.stress >= SHADE_DORMANCY_TICKS) {
+  if (!living(bud) || obstructed(bud) || bud.stress >= SHADE_DORMANCY_TICKS) {
     return false;
   }
   if (!bud.lateral || bud.credit > 0) {

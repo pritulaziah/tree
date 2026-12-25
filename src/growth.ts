@@ -2,6 +2,8 @@ import {
   Vector3,
   validate,
   MIN_LATERAL_SCORE,
+  MAX_ATTEMPTS,
+  obstructed,
   SHADE_DORMANCY_TICKS,
   lateralAgeFactor,
   variation,
@@ -93,6 +95,24 @@ function intersectsWood(segments: Segment[], parent: Segment, tip: Vector3) {
   return false;
 }
 
+// Search one heading per growing tick in two rings around the original
+// bud direction. The search order is stable for a given bud and seed.
+function alternateHeading(tree: Tree, bud: Bud, attempt: number) {
+  const axis = bud.axis;
+  const tangent = Vector3.Cross(
+    axis,
+    Math.abs(axis.y) < 0.9 ? Vector3.Up() : Vector3.Right(),
+  ).normalize();
+  const phase = variation(tree.seed, bud.id, 0, 21) * 2 * Math.PI;
+  const turn =
+    phase + ((attempt - 1) * Math.PI) / 2 + (attempt > 4 ? Math.PI / 4 : 0);
+  const tilt = (attempt <= 4 ? 18 : 34) * rad;
+  const side = tangent
+    .scale(Math.cos(turn))
+    .add(Vector3.Cross(axis, tangent).scale(Math.sin(turn)));
+  return axis.scale(Math.cos(tilt)).add(side.scale(Math.sin(tilt)));
+}
+
 function extend(tree: Tree, source: Bud, axis: Vector3, settings: Settings) {
   const parent = tree.segments[source.segmentId - 1];
   const random = (purpose: number) =>
@@ -104,20 +124,24 @@ function extend(tree: Tree, source: Bud, axis: Vector3, settings: Settings) {
     (0.85 + 0.3 * random(0)) *
     Math.max(0.62, 1 - order * 0.08);
 
-  if (
-    Vector3.Dot(
-      axis,
-      parent.tip.subtract(segmentBase(tree.segments, parent)).normalize(),
-    ) < -0.6
-  ) {
-    return;
-  }
-  const direction = shootDirection(tree, source, parent, axis, order);
+  const attempt = source.blockedAttempts ?? 0;
+  const direction = attempt
+    ? alternateHeading(tree, source, attempt)
+    : shootDirection(tree, source, parent, axis, order);
   const tip = parent.tip.add(direction.scale(length));
 
-  if (intersectsWood(tree.segments, parent, tip)) {
-    // Keep one extension in reserve so a blocked bud can retry next tick.
-    source.credit = 1;
+  // Reject a backwards proposal before the leader's upward bias can
+  // turn it into an extension along its own stem.
+  const incoming = parent.tip
+    .subtract(segmentBase(tree.segments, parent))
+    .normalize();
+  const backwards = attempt === 0 && Vector3.Dot(axis, incoming) < -0.6;
+  if (backwards || intersectsWood(tree.segments, parent, tip)) {
+    // Keep the paid credit. A trapped tip stops competing after the last try.
+    source.blockedAttempts = attempt + 1;
+    if (source.blockedAttempts >= MAX_ATTEMPTS) {
+      source.state = "Dormant";
+    }
     return;
   }
 
@@ -347,7 +371,7 @@ function updateStress(tree: Tree, summary: Summary, availableLight: number) {
       bud.state = "Dead";
     } else if (bud.stress >= SHADE_DORMANCY_TICKS) {
       bud.state = "Dormant";
-    } else if (!bud.lateral) {
+    } else if (!bud.lateral && !obstructed(bud)) {
       bud.state = "Active";
     }
   }
@@ -373,7 +397,7 @@ function measureDemand(
 
   for (const [index, sample] of summary.buds.entries()) {
     const bud = tree.buds[sample.id - 1];
-    if (!living(bud) || bud.stress >= SHADE_DORMANCY_TICKS) {
+    if (!living(bud) || obstructed(bud) || bud.stress >= SHADE_DORMANCY_TICKS) {
       continue;
     }
     const i = bud.segmentId - 1;

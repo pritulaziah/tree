@@ -1,5 +1,12 @@
 import { test, expect } from "vitest";
-import { initialTree, living, Vector3, type Tree } from "../src/model";
+import {
+  canClaimSpace,
+  MAX_ATTEMPTS,
+  initialTree,
+  living,
+  Vector3,
+  type Tree,
+} from "../src/model";
 import { TICKS_PER_YEAR } from "../src/time";
 import { grow } from "../src/growth";
 import { defaults, rad } from "../src/maple";
@@ -340,3 +347,39 @@ test.each([2, 3])(
     expect(next.buds[other].state).toBe("Dormant");
   },
 );
+
+test("a trapped bud stops retrying without spending its credit twice", () => {
+  let t = root();
+  t.buds[1].credit = 1;
+  t.buds[1].axis = Vector3.Down();
+  for (let i = 0; i < MAX_ATTEMPTS + 5; i++) {
+    t = advance(t);
+  }
+  const trapped = t.buds[1];
+  expect(trapped.state).toBe("Dormant");
+  expect(trapped.blockedAttempts).toBe(MAX_ATTEMPTS);
+  expect(trapped.credit).toBe(1);
+  expect(canClaimSpace(t, trapped)).toBe(false);
+});
+
+test("a funded bud can turn away from an obstructed heading", () => {
+  let t = root();
+  const parent = t.segments[1];
+  t.segments.push({
+    ...parent,
+    id: 3,
+    parentId: 2,
+    order: 1,
+    tip: parent.tip.add(Vector3.Up().scale(0.2)),
+  });
+  t.buds[1].credit = 1;
+  t = advance(t);
+  expect(t.buds[1].blockedAttempts).toBe(1);
+  for (let i = 0; i < MAX_ATTEMPTS && t.buds[1].state !== "Spent"; i++) {
+    t = advance(t);
+  }
+  expect(t.buds[1].state).toBe("Spent");
+  const direction = t.segments[3].tip.subtract(parent.tip).normalize();
+  expect(direction.y).toBeLessThan(1);
+  expect(direction.y).toBeGreaterThan(Math.cos(35 * rad));
+});
