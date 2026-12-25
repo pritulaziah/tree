@@ -18,6 +18,10 @@ fn main(@builtin(global_invocation_id) thread: vec3u) {
     // Opposite buds share a position. Prefer the heading that can reach
     // the opening with the smaller turn, then use ID only for a true tie.
     for (var bud = 0u; bud < u32(params.counts.x); bud++) {
+        if (axes[bud].w < 0.0) {
+            continue;
+        }
+
         let offset = point - positions[bud].xyz;
         let distanceSquared = dot(offset, offset);
         if (distanceSquared > radiusSquared || distanceSquared < 1e-12) {

@@ -1,6 +1,9 @@
 import {
   Vector3,
   validate,
+  MIN_LATERAL_SCORE,
+  SHADE_DORMANCY_TICKS,
+  lateralAgeFactor,
   variation,
   living,
   type Tree,
@@ -17,8 +20,6 @@ import {
   type SeasonalRates,
 } from "./phenology";
 
-// Count active growth ticks only. Winter neither increases nor resets stress.
-const SHADE_DORMANCY_TICKS = 15;
 const TWIG_RADIUS = 0.003;
 
 function segmentBase(segments: Segment[], segment: Segment) {
@@ -403,7 +404,7 @@ function measureDemand(
     // A bud needs time to develop. Older sites gradually lose priority.
     // Small, stable variation breaks ties between equally lit opposite buds.
     const age = (tree.tick - parent.birthTick) / TICKS_PER_YEAR;
-    const readiness = (1 - Math.exp(-3 * age)) * Math.exp(-0.65 * age);
+    const readiness = (1 - Math.exp(-3 * age)) * lateralAgeFactor(age);
     const vigor = 0.9 + 0.2 * variation(tree.seed, bud.id, parent.birthTick, 7);
     const score =
       maturity *
@@ -412,7 +413,7 @@ function measureDemand(
       sample.transmission *
       sample.demand *
       vigor;
-    if (score > (candidates.get(axis)?.score ?? 0.15)) {
+    if (score > (candidates.get(axis)?.score ?? MIN_LATERAL_SCORE)) {
       candidates.set(axis, { bud, score, weight: weight * release, index });
     }
   }

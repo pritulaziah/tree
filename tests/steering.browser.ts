@@ -84,3 +84,27 @@ test("only summaries return", async () => {
 
   expect(fields.readBytes).toBe(48);
 });
+
+test("expired and shaded buds keep light samples but release openings", async () => {
+  const t = initialTree(1, 1);
+  t.tick = 450;
+  t.buds.push({
+    ...t.buds[0],
+    id: 2,
+    lateral: true,
+    credit: 0,
+    state: "Dormant",
+  });
+  t.buds[0].axis = new Vector3(0.4, 1, 0).normalize();
+  t.points = [{ id: 1, position: new Vector3(0, 0.4, 0) }];
+  for (const stress of [0, 15]) {
+    t.buds[1].stress = stress;
+    t.buds[1].credit = stress ? 0.5 : 0;
+    const { buds } = await sample(fields, t, defaults);
+    expect(buds[1].exposure).toBeGreaterThan(0);
+    expect(buds[0].demand).toBeGreaterThan(buds[1].demand);
+  }
+  t.buds[1].stress = 0;
+  const { buds } = await sample(fields, t, defaults);
+  expect(buds[0].demand).toBeLessThan(buds[1].demand);
+});

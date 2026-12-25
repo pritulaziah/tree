@@ -1,5 +1,7 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 
+import { TICKS_PER_YEAR } from "./time";
+
 export { Vector3, Vector3 as V };
 
 // Metres at the first node, before the root flare develops.
@@ -111,6 +113,30 @@ export function variation(
 
 export const living = (bud: Bud) =>
   bud.state === "Active" || bud.state === "Dormant";
+
+export const SHADE_DORMANCY_TICKS = 15;
+export const MIN_LATERAL_SCORE = 0.15;
+
+// Even in full light, four claims cap GPU demand at 1.05 × 1.64.
+// Maturity, transmission and release are at most one. The remaining
+// age envelope only decreases, so an expired site can never win again.
+export function canClaimSpace(tree: Tree, bud: Bud) {
+  if (!living(bud) || bud.stress >= SHADE_DORMANCY_TICKS) {
+    return false;
+  }
+  if (!bud.lateral || bud.credit > 0) {
+    return true;
+  }
+
+  const age =
+    (tree.tick + 1 - tree.segments[bud.segmentId - 1].birthTick) /
+    TICKS_PER_YEAR;
+  return lateralAgeFactor(age) * 1.05 * 1.64 * 1.1 > MIN_LATERAL_SCORE;
+}
+
+export function lateralAgeFactor(years: number) {
+  return Math.exp(-0.65 * years);
+}
 
 export function validate(tree: Tree) {
   if (

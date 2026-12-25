@@ -1,7 +1,7 @@
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { ComputeShader } from "@babylonjs/core/Compute/computeShader";
 import { StorageBuffer } from "@babylonjs/core/Buffers/storageBuffer";
-import { living, type Tree, type Bud } from "../model";
+import { canClaimSpace, living, type Tree, type Bud } from "../model";
 import type { Settings } from "../maple";
 import { seasonalLight } from "../phenology";
 import { yearPhase } from "../time";
@@ -162,11 +162,15 @@ export class Fields {
       extent = Math.max(extent, Math.abs(tip.x), Math.abs(tip.z), tip.y / 2);
 
       // The fourth position lane stores bud ID or leaf area. The fourth axis
-      // lane maps either record back to its zero-based parent segment slot.
+      // lane maps leaves to segments. A negative slot excludes a bud from
+      // ownership without removing its exposure or its readback slot.
       tip.toArray(positions, 4 * i);
       positions[4 * i + 3] = "area" in organ ? organ.area : organ.id;
       ("axis" in organ ? organ.axis : organ.normal).toArray(axes, 4 * i);
-      axes[4 * i + 3] = organ.segmentId - 1;
+      axes[4 * i + 3] =
+        "lateral" in organ && !canClaimSpace(tree, organ)
+          ? -1
+          : organ.segmentId - 1;
     }
 
     // Only the number of distinct cells matters here, so omit the grid origin offset.
