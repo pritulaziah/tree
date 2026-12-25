@@ -47,7 +47,29 @@ a height of 4.19 m and a mean horizontal span of 3.89 m. The first
 lateral attached at 1.18 m. These are geometry measurements. They do
 not establish visual quality or calibrate the tree against field data.
 
-## Reproduction and limits
+## Follow-up on primary limb curvature
+
+With seed 42891, compare the original steering above with the change that
+lets the sideways bias fade along a primary limb. Measure the angle between
+successive internodes on that limb at tick 900. Exclude the angle where a
+new limb leaves its parent. The mean turn rose from 0.9° over 108 junctions
+to 4.8° over 104 junctions. The largest observed turn on a primary limb
+after the change was 12.8°. The geometry check also verifies intermediate
+cross sections, an exact seam, pinned nodes and matching shadow positions.
+
+| Age | Earlier branch count | Revised branch count |
+| ---: | ---: | ---: |
+| 5 | 3 | 3 |
+| 7 | 8 | 7 |
+| 12 | 44 | 44 |
+| 20 | 97 | 94 |
+
+Changing a tip's path changes where it samples light and competes for space.
+The two histories can diverge even with identical settings. The revised
+build passed 31 unit tests, 36 browser tests and three reference checks.
+These measurements do not include a live performance comparison.
+
+## Reproduction and limits for the earlier run
 
 Use `npm test` for the energy ledger, height continuity and matched bud
 fixtures. Run `npm run browser` for the six-seed comparison, GPU fields,
