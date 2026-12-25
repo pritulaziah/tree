@@ -40,6 +40,12 @@ test("season preview, speed and camera controls survive hiding the overlay", asy
       "2×",
       "4×",
     ]);
+    expect(speeds.map((button) => button.title)).toEqual([
+      "30 seconds per year",
+      "15 seconds per year",
+      "7.5 seconds per year",
+      "3.75 seconds per year",
+    ]);
     expect(speeds[1].getAttribute("aria-pressed")).toBe("true");
     speeds[2].click();
     expect(controller.state.settings.speed).toBe(2);

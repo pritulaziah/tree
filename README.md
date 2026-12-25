@@ -7,7 +7,7 @@ Each new shoot competes for light, space and a share of the tree's
 resources. Leaves shade the buds below them. Shoots turn toward
 brighter gaps in the crown.
 
-At normal speed, each year lasts 30 seconds. The model
+At normal speed, each year lasts 15 seconds. The model
 illustrates growth patterns and does not predict the size of a real tree.
 
 ## Run locally
@@ -67,10 +67,10 @@ bare. Each season lasts a quarter of the year.
 
 | Speed | One year | 60 years |
 | --- | --- | --- |
-| 0.5× | 60 s | 60 min |
-| 1× (default) | 30 s | 30 min |
-| 2× | 15 s | 15 min |
-| 4× | 7.5 s | 7 min 30 s |
+| 0.5× | 30 s | 30 min |
+| 1× (default) | 15 s | 15 min |
+| 2× | 7.5 s | 7 min 30 s |
+| 4× | 3.75 s | 3 min 45 s |
 
 In spring, the maple draws on stored energy to open buds and extend
 shoots. New shoots increase the amount of wood needed along their path

@@ -1,6 +1,7 @@
 import { test, expect, vi } from "vitest";
 import { Controller } from "../src/controller";
 import { defaults } from "../src/maple";
+import { PLAYBACK_TICK_MS } from "../src/time";
 import { sample } from "../src/gpu/steering";
 import { living, Vector3 } from "../src/model";
 
@@ -30,7 +31,7 @@ function pending(step = false) {
     controller.send({ type: "Step" });
   } else {
     controller.frame(0);
-    controller.frame(440);
+    controller.frame(PLAYBACK_TICK_MS * 1.1);
   }
 
   return {
@@ -53,14 +54,14 @@ test("resume keeps a stepped shoot fully extended until the next commit", async 
   controller.frame(0);
 
   expect(controller.state.fraction).toBe(1);
-  controller.frame(500);
+  controller.frame(PLAYBACK_TICK_MS * 1.25);
 
   expect(controller.state.fraction).toBe(1);
 });
 
 test("a pending readback cannot rewind the displayed revision", async () => {
   const { controller, finish } = pending();
-  controller.frame(480);
+  controller.frame(PLAYBACK_TICK_MS * 1.2);
   const waiting = controller.state.fraction;
   await finish();
 
@@ -107,10 +108,10 @@ test("cancel stops at boundary", async () => {
 });
 
 test.each([
-  [0.5, 60000],
-  [1, 30000],
-  [2, 15000],
-  [4, 7500],
+  [0.5, 30000],
+  [1, 15000],
+  [2, 7500],
+  [4, 3750],
 ])("a year at %s× takes %s ms", async (speed, duration) => {
   const controller = new Controller({} as any, defaults);
   controller.send({ type: "Speed", value: speed });
@@ -149,9 +150,9 @@ test.each([
 test("preview keeps elapsed fractions and biological time intact", () => {
   const controller = new Controller({} as any, defaults);
   controller.frame(0);
-  controller.frame(200);
+  controller.frame(100);
   controller.send({ type: "Speed", value: 2 });
-  controller.frame(250);
+  controller.frame(125);
   expect(controller.state.season).toBeCloseTo(0.01);
   controller.send({ type: "Pause" });
   const history = controller.history.length;

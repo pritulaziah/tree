@@ -1,6 +1,6 @@
 # Maple validation
 
-These measurements predate seasonal growth and diffuse canopy lighting. The current reference run uses 4× playback for 40 years. Rerun the timing suite before using the numbers below to estimate current performance.
+These measurements predate seasonal growth and diffuse canopy lighting. The current reference run covers 40 years at 2× playback (7.5 seconds per year). Rerun the timing suite before using the numbers below to estimate current performance.
 
 ## Reproduction
 

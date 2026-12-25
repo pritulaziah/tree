@@ -81,8 +81,8 @@ function summarize(frameTimes: number[]) {
 test("recordsFiveCycles", async () => {
   for (let trial = 1; trial <= 3; trial++) {
     controller.send({ type: "Reset" });
-    // At 4× the 40-year reference run still takes five minutes.
-    controller.send({ type: "Speed", value: 4 });
+    // Keep the 40-year reference run at five minutes (7.5 seconds per year).
+    controller.send({ type: "Speed", value: 2 });
     const frameTimes: number[] = [];
     const checkpoints = [0, 150, 450, 900, 1800, 2400, 3000];
 

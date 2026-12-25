@@ -21,7 +21,7 @@ requires a compute-capable adapter and has no WebGL fallback.
 Follow a single growth step through the application.
 
 1. [Controller](src/controller.ts) applies commands and schedules a fixed
-   growth step. At 1×, each step takes 400 ms of playback.
+   growth step. At 1×, each step takes 200 ms of playback.
    [Time](src/time.ts) defines the four speeds and 75 steps per year.
 2. [GPU fields](src/gpu/fields.ts) and [steering](src/gpu/steering.ts)
    dispatch WebGPU Shading Language (WGSL) kernels through Babylon.js.
@@ -137,7 +137,7 @@ available and the window visible during performance measurements.
 | `npm test` | Model, growth and controller unit tests |
 | `npm run browser` | WebGPU, playback, rendering and Fluent controls |
 | `npm run reference` | Camera views, repeated resets and overload |
-| `npm run reference:timing` | Three five-minute runs at 4× and speed samples |
+| `npm run reference:timing` | Three five-minute runs at 2× and speed samples |
 | `npm run build` | TypeScript checks and production output in `dist/` |
 
 Use braces for every branch and loop, including single statements.

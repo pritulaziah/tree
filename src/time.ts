@@ -1,8 +1,8 @@
 // Biological age advances in fixed steps at every playback speed.
 export const TICKS_PER_YEAR = 75;
 
-// Wall time at 1×. The reference five-minute run is now played at 4×.
-export const YEAR_SECONDS = 30;
+// Playback changes wall time only. A year always contains 75 growth steps.
+export const YEAR_SECONDS = 15;
 export const PLAYBACK_TICK_MS = (YEAR_SECONDS * 1000) / TICKS_PER_YEAR;
 export const PLAYBACK_SPEEDS = [0.5, 1, 2, 4] as const;
 
