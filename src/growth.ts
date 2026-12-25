@@ -1,6 +1,7 @@
 import {
   Vector3,
   validate,
+  transportFrame,
   MIN_LATERAL_SCORE,
   MAX_ATTEMPTS,
   obstructed,
@@ -158,6 +159,7 @@ function extend(tree: Tree, source: Bud, axis: Vector3, settings: Settings) {
     radius: TWIG_RADIUS,
     birthTick: tree.tick,
     order,
+    frame: transportFrame(parent.frame, incoming, direction),
     angle,
   });
 
@@ -230,11 +232,8 @@ function attachBudsAndLeaves(
 
   addBud(direction, false);
 
-  // Choose a reference axis that is not parallel to the shoot.
-  const tangent = Vector3.Cross(
-    direction,
-    Math.abs(direction.z) > 0.95 ? Vector3.Right() : Vector3.Forward(),
-  ).normalize();
+  // Rotate the pair in the inherited frame without switching world axes.
+  const tangent = tree.segments[segmentId - 1].frame;
   const right = tangent
     .scale(Math.cos(angle))
     .add(Vector3.Cross(direction, tangent).scale(Math.sin(angle)));

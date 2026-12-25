@@ -80,6 +80,9 @@ test("primary limbs curve as new shoots respond to their surroundings", async ()
     }
 
     const parent = segments[segment.parentId - 1];
+    const chord = segment.tip.subtract(parent.tip).normalize();
+    expect(Vector3.Dot(segment.frame, chord)).toBeCloseTo(0, 6);
+    expect(segment.frame.length()).toBeCloseTo(1, 6);
     const path = limbs.get(parent.id) ?? [parent.tip];
     limbs.delete(parent.id);
     if (path.length > 1) {

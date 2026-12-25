@@ -16,6 +16,19 @@ export interface Segment {
   birthTick: number;
   order: number;
   angle: number;
+  /** Local reference perpendicular to the internode, before bud rotation. */
+  frame: Vector3;
+}
+
+// Parallel transport along the shortest arc between two unit directions.
+// Growth rejects reversals, so the bisector is always defined.
+export function transportFrame(frame: Vector3, from: Vector3, to: Vector3) {
+  const bisector = from.add(to);
+  return frame
+    .subtract(
+      bisector.scale(Vector3.Dot(frame, to) / (1 + Vector3.Dot(from, to))),
+    )
+    .normalize();
 }
 
 export interface Bud {
@@ -76,6 +89,7 @@ export function initialTree(seed: number, runId: number): Tree {
         radius: SEEDLING_RADIUS,
         birthTick: 0,
         order: 0,
+        frame: Vector3.Right(),
         angle: variation(seed, 1, 0, 1) * Math.PI,
       },
     ],

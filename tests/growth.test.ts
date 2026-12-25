@@ -2,6 +2,7 @@ import { test, expect } from "vitest";
 import {
   canClaimSpace,
   MAX_ATTEMPTS,
+  transportFrame,
   initialTree,
   living,
   Vector3,
@@ -382,4 +383,21 @@ test("a funded bud can turn away from an obstructed heading", () => {
   const direction = t.segments[3].tip.subtract(parent.tip).normalize();
   expect(direction.y).toBeLessThan(1);
   expect(direction.y).toBeGreaterThan(Math.cos(35 * rad));
+});
+
+test("opposite pairs keep their quarter turn across the old world-axis threshold", () => {
+  const tree = root();
+  const parent = tree.segments[1];
+  const from = new Vector3(0, Math.sqrt(1 - 0.94 ** 2), 0.94);
+  const to = new Vector3(0, Math.sqrt(1 - 0.97 ** 2), 0.97);
+  parent.order = 2;
+  parent.tip = tree.segments[0].tip.add(from.scale(0.1));
+  parent.frame = Vector3.Right();
+  parent.angle = 0;
+  tree.buds[1].axis = to;
+  tree.buds[1].credit = 1;
+  const next = advance(tree);
+  const side = next.buds[6].axis.subtract(next.buds[5].axis).normalize();
+  const reference = transportFrame(parent.frame, from, to);
+  expect(Math.abs(Vector3.Dot(side, reference))).toBeLessThan(0.1);
 });

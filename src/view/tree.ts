@@ -2,7 +2,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
-import { SEEDLING_RADIUS, Vector3 } from "../model";
+import { SEEDLING_RADIUS, Vector3, transportFrame } from "../model";
 import type { Snapshot } from "../controller";
 import { createMaterials } from "./materials";
 import { leafAppearance } from "./seasons";
@@ -108,15 +108,10 @@ export function createTreeView(scene: Scene) {
     lastSignature = signature;
 
     const resize = segmentCount !== tree.segments.length;
-    const { tips, frames, tangents } = updateWood(
-      state,
-      wood,
-      woodShadow,
-      resize,
-    );
+    const { tips, tangents } = updateWood(state, wood, woodShadow, resize);
     segmentCount = tree.segments.length;
 
-    updateLeaves(state, leaves, leafShadow, tips, frames, tangents, matrix);
+    updateLeaves(state, leaves, leafShadow, tips, tangents, matrix);
   };
 }
 
@@ -288,7 +283,7 @@ function updateWood(
     }
   }
 
-  return { tips, frames, tangents };
+  return { tips, tangents };
 }
 
 function updateLeaves(
@@ -296,7 +291,6 @@ function updateLeaves(
   leaves: Mesh,
   leafShadow: Mesh,
   tips: Vector3[],
-  frames: Vector3[],
   tangents: Vector3[],
   matrix: Matrix,
 ) {
@@ -319,10 +313,14 @@ function updateLeaves(
     }
     const axis = tangents[i];
 
-    // Unfold opposite leaves around the same branch frame used by the wood.
-    const right = frames[i]
+    // Rotate the bud frame onto the smoothed surface tangent.
+    const stem = segment.tip
+      .subtract(tips[segment.parentId - 1] ?? Vector3.Zero())
+      .normalize();
+    const frame = transportFrame(segment.frame, stem, axis);
+    const right = frame
       .scale(Math.cos(segment.angle))
-      .add(Vector3.Cross(axis, frames[i]).scale(Math.sin(segment.angle)))
+      .add(Vector3.Cross(axis, frame).scale(Math.sin(segment.angle)))
       .scale(leaf.side);
     const forward = right
       .scale(open)
