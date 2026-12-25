@@ -25,6 +25,7 @@ export interface Snapshot {
   fraction: number;
   /** Display position within one year, including a paused preview. */
   season: number;
+  previewing: boolean;
   status: "Running" | "Paused" | "Pausing" | "Advancing";
   target: number;
   error: string;
@@ -56,6 +57,7 @@ export class Controller {
       settings: { ...settings },
       fraction: 1,
       season: 0,
+      previewing: false,
       status: "Running",
       target: 0,
       error: "",
@@ -89,6 +91,7 @@ export class Controller {
   // Keep the calendar continuous between GPU commits, but never let a
   // slow readback advance it by more than the pending growth step.
   private syncSeason() {
+    this.state.previewing = false;
     const partial = Math.min(1, this.lagMs / PLAYBACK_TICK_MS);
     this.state.season = yearPhase(this.state.tree.tick + partial);
   }
@@ -98,6 +101,7 @@ export class Controller {
       return;
     }
     this.state.season = Math.min(1, Math.max(0, phase));
+    this.state.previewing = true;
     this.emit();
   }
 
@@ -185,6 +189,7 @@ export class Controller {
     );
     state.display = null;
     state.season = 0;
+    state.previewing = false;
     state.target = 0;
     state.fraction = 1;
 

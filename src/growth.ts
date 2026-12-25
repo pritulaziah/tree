@@ -237,19 +237,21 @@ function growthBudget(
   const maintenance = segmentCount * 0.0001 * rates.maintenance;
 
   // Photosynthesis replenishes the reserve before maintenance is deducted.
-  const reserve = Math.max(
+  tree.reserve = Math.max(
     0,
     Math.min(4 + segmentCount * 0.03, tree.reserve + income - maintenance),
   );
+
+  // Existing tissues draw from the same reserve before buds receive credit.
+  // The unit paid to create a shoot already includes its initial wood.
+  fundTissues(tree, rates);
 
   // A tick covers several days. Spread spending over the entire growing
   // season and gradually reduce the rate as the tree matures.
   const capacity =
     (Math.min(1.55, 0.064 + segmentCount * 0.016) * settings.rate) /
     (1 + Math.max(0, tree.tick - 2650) / 420);
-  const budget = Math.min(reserve, capacity);
-
-  return { reserve, budget };
+  return Math.min(tree.reserve, capacity);
 }
 
 function branchVigor(
@@ -375,8 +377,7 @@ function distributeGrowth(
   settings: Settings,
   rates: SeasonalRates,
 ) {
-  const { reserve, budget } = growthBudget(tree, summary, settings, rates);
-  tree.reserve = reserve;
+  const budget = growthBudget(tree, summary, settings, rates);
 
   // A fully funded bud still waits through winter. Do not accumulate
   // shade stress or spend stored credit while the canopy is dormant.
@@ -388,7 +389,7 @@ function distributeGrowth(
     tree,
     summary,
     settings,
-    reserve,
+    tree.reserve,
     rates.light * settings.intensity,
   );
 
@@ -430,39 +431,82 @@ function distributeGrowth(
   }
 }
 
-function updateWoodAndLeafCapacity(tree: Tree, thickening: number) {
-  const childRadiusSquared = new Float64Array(tree.segments.length);
+// Illustrative construction costs in shoot credits per m³ of added wood
+// and per m² of newly opened foliage. Losing area never refunds energy.
+const WOOD_COST = 1000;
+const LEAF_COST = 0.2;
+
+function fundTissues(tree: Tree, rates: SeasonalRates) {
+  // Leaf fall may continue briefly after the cambium has stopped.
+  if (!rates.thickening || !tree.reserve) {
+    for (const leaf of tree.leaves) {
+      leaf.area = Math.min(
+        leaf.area,
+        leaf.capacity * leafOpening(tree, leaf, rates.phase).fraction,
+      );
+    }
+    return;
+  }
+
+  const childArea = new Float64Array(tree.segments.length);
+  const radialGrowth = new Float64Array(tree.segments.length);
+  const leafGrowth = new Float64Array(tree.leaves.length);
   const livingSegments = new Set(
     tree.buds.filter(living).map((bud) => bud.segmentId),
   );
+  let cost = 0;
 
-  // Cross-sectional area scales with radius squared. Sum from twigs to trunk.
+  // Work in squared radii so both volume and cost scale linearly with the
+  // funded fraction. Collect all requests before spending on any one limb.
   for (let i = tree.segments.length - 1; i >= 0; i--) {
     const segment = tree.segments[i];
     const target =
-      Math.sqrt(0.000009 + childRadiusSquared[i]) *
-      (segment.order === 0 ? 1.006 : 1);
-    segment.radius = Math.max(
-      segment.radius,
-      segment.radius + 0.06 * thickening * (target - segment.radius),
+      Math.sqrt(0.000009 + childArea[i]) * (segment.order === 0 ? 1.006 : 1);
+    const radius =
+      segment.radius +
+      0.06 * rates.thickening * Math.max(0, target - segment.radius);
+    radialGrowth[i] = radius ** 2 - segment.radius ** 2;
+    const length = Vector3.Distance(
+      segment.tip,
+      segmentBase(tree.segments, segment),
     );
+    cost += WOOD_COST * Math.PI * length * radialGrowth[i];
 
     if (segment.parentId) {
-      childRadiusSquared[segment.parentId - 1] += segment.radius ** 2;
+      childArea[segment.parentId - 1] += radius ** 2;
       if (livingSegments.has(segment.id)) {
         livingSegments.add(segment.parentId);
       }
     }
   }
 
-  // The site survives leaf fall. It loses capacity when the supporting
-  // twig dies or grows into a thick limb inside the crown.
-  for (const leaf of tree.leaves) {
+  // Capacity is a site's potential. Only the actual blade area costs
+  // energy each spring, including when a site reopens after winter.
+  for (const [i, leaf] of tree.leaves.entries()) {
     const parent = tree.segments[leaf.segmentId - 1];
     const live = livingSegments.has(parent.id) && parent.radius < 0.018;
     leaf.capacity = live
       ? Math.min(FULL_LEAF_AREA, leaf.capacity + 0.0006)
       : Math.max(0, leaf.capacity - 0.0002);
+    const target =
+      leaf.capacity * leafOpening(tree, leaf, rates.phase).fraction;
+    leafGrowth[i] = target - leaf.area;
+    cost += LEAF_COST * Math.max(0, leafGrowth[i]);
+  }
+
+  const fraction = cost > tree.reserve ? tree.reserve / cost : 1;
+  tree.reserve -= Math.min(tree.reserve, cost);
+  for (const [i, segment] of tree.segments.entries()) {
+    segment.radius = Math.sqrt(
+      segment.radius ** 2 + radialGrowth[i] * fraction,
+    );
+  }
+  for (const [i, leaf] of tree.leaves.entries()) {
+    const delta = leafGrowth[i];
+    leaf.area = Math.min(
+      leaf.capacity,
+      leaf.area + (delta > 0 ? delta * fraction : delta),
+    );
   }
 }
 
@@ -488,15 +532,6 @@ export function grow(tree: Tree, summary: Summary, settings: Settings): Tree {
 
   const rates = seasonalRates(next.tick);
   distributeGrowth(next, summary, settings, rates);
-  if (rates.thickening > 0) {
-    updateWoodAndLeafCapacity(next, rates.thickening);
-  }
-
-  // Leaf fall continues after the wood has stopped growing.
-  for (const leaf of next.leaves) {
-    leaf.area = leaf.capacity * leafOpening(next, leaf, rates.phase).fraction;
-  }
-
   validate(next);
 
   return next;

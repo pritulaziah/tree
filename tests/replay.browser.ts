@@ -5,6 +5,7 @@ import { defaults } from "../src/maple";
 import { Fields } from "../src/gpu/fields";
 import { PLAYBACK_TICK_MS, TICKS_PER_YEAR } from "../src/time";
 import { openScene } from "../src/scene";
+import { createSummaryStore } from "../src/ui/snapshot";
 
 let fields: Fields;
 
@@ -127,7 +128,12 @@ test("changing absorption affects future shoots and preserves existing wood", as
 test("an unlit tree eventually exhausts its reserves and stops extending", async () => {
   const controller = new Controller(fields, { ...defaults, intensity: 0 });
   const starved = await run(controller, 450);
+  const summer = await run(controller, 480);
+  expect(summer.leaves.every((leaf) => leaf.area === 0)).toBe(true);
+  const hud = createSummaryStore(controller);
+  expect(hud.getSnapshot().leaves).toBe(0);
+  hud.dispose();
   const later = await run(controller, 600);
   expect(later.reserve).toBe(0);
-  expect(later.segments.length).toBe(starved.segments.length);
+  expect(later.segments).toEqual(starved.segments);
 });

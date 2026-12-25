@@ -97,6 +97,7 @@ export function createTreeView(scene: Scene) {
       tree.tick,
       Math.round(fraction * 6),
       state.settings.exposure,
+      state.previewing,
       state.status === "Paused"
         ? state.season
         : Math.round(state.season * TICKS_PER_YEAR * 6),
@@ -242,12 +243,7 @@ function updateLeaves(
     const base = tips[segment.parentId - 1];
 
     const age = tree.tick - segment.birthTick + fraction;
-    const { seed, open, size, visible } = leafAppearance(
-      tree,
-      leaf,
-      state.season,
-      fraction,
-    );
+    const { seed, open, size, visible } = leafAppearance(state, leaf);
     if (!visible) {
       continue;
     }

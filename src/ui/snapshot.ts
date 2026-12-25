@@ -5,7 +5,7 @@ import { TICKS_PER_YEAR } from "../time";
 // The simulation reuses its state object. React needs a stable snapshot
 // between publications and a fresh identity when visible values change.
 function summarize(controller: Controller) {
-  const { tree, settings, status, error, season, fraction } = controller.state;
+  const { tree, settings, status, error, season } = controller.state;
   let height = 0;
   let leaves = 0;
   let axes = 1;
@@ -14,7 +14,7 @@ function summarize(controller: Controller) {
     height = Math.max(height, segment.tip.y);
   }
   for (const leaf of tree.leaves) {
-    if (leafAppearance(tree, leaf, season, fraction).visible) {
+    if (leafAppearance(controller.state, leaf).visible) {
       leaves++;
     }
   }

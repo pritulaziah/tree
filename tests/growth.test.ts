@@ -4,7 +4,7 @@ import { grow } from "../src/growth";
 import { defaults } from "../src/maple";
 
 // Uniform samples isolate CPU allocation from the GPU light and steering passes.
-function advance(tree: Tree, dominance = 0.6, exposure = 1) {
+function advance(tree: Tree, dominance = 0.6, exposure = 1, income = 0.01) {
   return grow(
     tree,
     {
@@ -18,7 +18,7 @@ function advance(tree: Tree, dominance = 0.6, exposure = 1) {
         transmission: exposure,
         demand: exposure,
       })),
-      income: tree.segments.map(() => 0.01),
+      income: tree.segments.map(() => income),
     },
     { ...defaults, dominance },
   );
@@ -35,13 +35,55 @@ test("conserves energy at forks", () => {
   // Leave room below the storage cap so no income is lost to overflow.
   tree.reserve = 2;
   const nextTree = advance(tree);
-  const granted = nextTree.buds
-    .filter(living)
-    .reduce((sum, bud) => sum + bud.credit, 0);
   const netIncome = tree.segments.length * (0.01 * 1.65 - 0.0001);
 
-  expect(granted).toBeCloseTo(tree.reserve - nextTree.reserve + netIncome, 8);
+  expect(growthCost(tree, nextTree)).toBeCloseTo(
+    tree.reserve - nextTree.reserve + netIncome,
+    8,
+  );
 });
+
+// Reconstruct costs from published geometry, independent of the allocation code.
+function growthCost(before: Tree, after: Tree) {
+  const credits = (tree: Tree) => tree.buds.reduce((n, b) => n + b.credit, 0);
+  let cost =
+    credits(after) -
+    credits(before) +
+    after.segments.length -
+    before.segments.length;
+  for (const [i, old] of before.segments.entries()) {
+    const base = before.segments[old.parentId - 1]?.tip ?? Vector3.Zero();
+    const length = Vector3.Distance(base, old.tip);
+    cost +=
+      1000 *
+      Math.PI *
+      length *
+      (after.segments[i].radius ** 2 - old.radius ** 2);
+  }
+  for (const [i, leaf] of after.leaves.entries()) {
+    cost += 0.2 * Math.max(0, leaf.area - (before.leaves[i]?.area ?? 0));
+  }
+  return cost;
+}
+
+test.each([0, 0.00021, 1])(
+  "only funded tissue grows with reserve %s",
+  (reserve) => {
+    const tree = root();
+    tree.tick = 17;
+    tree.reserve = reserve;
+    const next = advance(tree, 0.6, 1, 0);
+    const available = Math.max(0, reserve - tree.segments.length * 0.0001);
+    expect(growthCost(tree, next) + next.reserve).toBeCloseTo(available, 10);
+    if (reserve === 0) {
+      expect(next.segments).toEqual(tree.segments);
+      expect(next.leaves.every((leaf) => !leaf.area)).toBe(true);
+    } else {
+      expect(next.leaves[0].area).toBeGreaterThan(0);
+      expect(next.segments[0].radius).toBeGreaterThan(tree.segments[0].radius);
+    }
+  },
+);
 
 test("dominance delays laterals", () =>
   expect(advance(root(), 1).buds[2].credit).toBeLessThan(
