@@ -36,9 +36,9 @@ internode run covered 20 years. No new tip entered an older sibling's
 stem. The minimum acute angle between successive bud planes on the same
 axis exceeded 84° in all four runs.
 
-These observations cover a single seed. Height increased by only 18 cm
-from year 40 to year 60. Mature growth still needs calibration across
-seeds before drawing conclusions about the shape of real maples.
+For this seed, height increased by 18 cm from year 40 to year 60.
+The [calibration report](calibration.md) compares mature growth across
+three seeds and four species.
 
 ## Earlier secondary growth correction at `fa67b8a`
 
@@ -142,9 +142,7 @@ cross sections, an exact seam, pinned nodes and matching shadow positions.
 | 20 | 97 | 94 |
 
 Changing a tip's path changes where it samples light and competes for space.
-The two histories can diverge even with identical settings. The revised
-build passed 31 unit tests, 36 browser tests and three reference checks.
-These measurements do not include a live performance comparison.
+The two histories can diverge even with identical settings.
 
 ## Reproduction and limits for the earlier run
 
@@ -154,8 +152,3 @@ seasonal recovery, HUD, replay and mature geometry. The automated checks
 use ranges and invariants so the table does not become a growth schedule.
 Direct advance and 30 and 60 FPS schedules agreed at year 20 on parent IDs,
 birth ticks and positions within 0.1 mm.
-
-The build, 30 unit tests, 34 browser tests and three validation cases in
-`npm run reference` passed. The separate real-time performance protocol
-was outside this numerical review. The [older timing report](maple.md)
-predates the seasonal model.

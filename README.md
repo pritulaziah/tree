@@ -27,16 +27,6 @@ npm run dev
 Open the local URL printed by Vite. The tree starts growing immediately.
 The simulation runs in your browser and needs no account.
 
-## Try a light experiment
-
-1. Let the tree develop a crown. In summer, open **Parameters → Layers**
-   and enable **Exposure**. Orange leaves receive more light than blue ones.
-   Gray marks sites without a reading from the last growth step.
-2. Under **Light**, increase **Light absorption** while the tree grows.
-   Watch the inner leaves and compare them with the top of the crown.
-3. Turn **Self-shading** off. All open leaves now receive the same light.
-   Reduce **Light intensity** to zero to see how far stored energy takes the tree.
-
 ## Controls
 
 Read age, height, branches and visible leaves at the top left. **Branches**
@@ -100,7 +90,6 @@ Changing light availability leaves the scene bright enough to inspect.
 - [Development](DEVELOPMENT.md) covers setup, builds and tests.
 - [Calibration](reports/calibration.md) compares trunk proportions, bark and GPU work across species.
 - [Growth checks](reports/growth.md) cover stem taper, branching and apical dominance.
-- [Earlier validation report](reports/maple.md) records historical performance.
 - [Agent instructions](AGENTS.md) describe the repository workflow.
 
 ## TODO
@@ -115,12 +104,10 @@ Changing light availability leaves the scene bright enough to inspect.
 
 ### Growth and light
 
-- [ ] Review the slowdown after year 40 against the
-  [four-species measurements](reports/calibration.md).
 - [ ] Compare low and high light absorption using the same seeds and ages.
   Measure crown width, height of the first limb and lateral growth.
-- [ ] Check how long shaded buds stay dormant, when they recover and when
-  they die. Calibrate these thresholds against canopy light and reserves.
+- [ ] Calibrate bud dormancy, recovery and death thresholds against
+  canopy light and available reserves.
 
 ### Performance
 

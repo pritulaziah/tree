@@ -226,8 +226,7 @@ Check the framing of the trunk and tips. After dragging the camera, reset
 the tree and confirm the view stays where you left it.
 
 For performance work, allow about 16 minutes for the timing suite. Record
-the adapter, browser, viewport and seed alongside measurements. Compare results
-with [the recorded runs](reports/maple.md).
+the adapter, browser, viewport and seed alongside measurements.
 
 ## Deploy to GitHub Pages
 
