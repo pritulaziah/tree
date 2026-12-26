@@ -8,7 +8,7 @@ import {
   type Tree,
   type Bud,
 } from "../model";
-import type { Settings } from "../maple";
+import type { Settings } from "../settings";
 import { seasonalLight } from "../phenology";
 import { yearPhase } from "../time";
 import common from "./common.wgsl?raw";

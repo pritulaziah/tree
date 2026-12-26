@@ -6,7 +6,7 @@ import { createEnvironment } from "./view/environment";
 import { CameraControls } from "./view/camera";
 import { Controller } from "./controller";
 import { Fields } from "./gpu/fields";
-import { defaults } from "./maple";
+import { defaults } from "./settings";
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { openScene } from "./scene";
 

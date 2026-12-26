@@ -10,7 +10,7 @@ import { CameraControls } from "../src/view/camera";
 import { openScene } from "../src/scene";
 import { Controller } from "../src/controller";
 import { Fields } from "../src/gpu/fields";
-import { defaults } from "../src/maple";
+import { defaults } from "../src/settings";
 import { createEnvironment } from "../src/view/environment";
 import { leafAppearance } from "../src/view/seasons";
 import { createTreeView } from "../src/view/tree";

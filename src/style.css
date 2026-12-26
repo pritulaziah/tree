@@ -5,7 +5,7 @@ body {
   font: 15px/1.5 system-ui;
 }
 
-#maple-canvas {
+#tree-canvas {
   display: block;
   pointer-events: auto;
   width: 100%;

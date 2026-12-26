@@ -1,5 +1,5 @@
 /* The canvas owns every pointer gesture outside the floating surfaces. */
-.maple-ui.fui-FluentProvider {
+.tree-ui.fui-FluentProvider {
   --inset: 24px;
   position: absolute;
   inset: 0;
@@ -9,8 +9,8 @@
   color-scheme: dark;
 }
 
-.maple-ui .surface,
-.maple-ui .restore {
+.tree-ui .surface,
+.tree-ui .restore {
   position: absolute;
   pointer-events: auto;
   background: rgba(19, 31, 28, 0.94);
@@ -21,11 +21,11 @@
     inset 0 1px #ffffff08;
 }
 
-.maple-ui [hidden] {
+.tree-ui [hidden] {
   display: none;
 }
 
-.maple-ui .hud {
+.tree-ui .hud {
   top: var(--inset);
   left: var(--inset);
   padding: 14px 18px 16px;
@@ -33,51 +33,51 @@
   pointer-events: none;
 }
 
-.maple-ui .actions,
-.maple-ui .playback,
-.maple-ui .field,
-.maple-ui .pair,
-.maple-ui .parameter-title {
+.tree-ui .actions,
+.tree-ui .playback,
+.tree-ui .field,
+.tree-ui .pair,
+.tree-ui .parameter-title {
   display: flex;
   align-items: center;
   gap: 7px;
 }
 
-.maple-ui dl {
+.tree-ui dl {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   margin: 0;
   gap: 10px 16px;
 }
 
-.maple-ui dt,
-.maple-ui small {
+.tree-ui dt,
+.tree-ui small {
   color: var(--colorNeutralForeground2);
   font-size: 12px;
   font-weight: 400;
 }
 
-.maple-ui dd {
+.tree-ui dd {
   font-size: 17px;
   font-weight: 500;
   line-height: 22px;
   margin: 0;
 }
 
-.maple-ui .actions,
-.maple-ui .restore {
+.tree-ui .actions,
+.tree-ui .restore {
   right: var(--inset);
   top: var(--inset);
   padding: 6px;
   gap: 0;
 }
 
-.maple-ui .actions .fui-Button[aria-expanded] {
+.tree-ui .actions .fui-Button[aria-expanded] {
   width: 132px;
   justify-content: flex-start;
 }
 
-.maple-ui .parameters {
+.tree-ui .parameters {
   top: calc(var(--inset) + 54px);
   right: var(--inset);
   width: min(300px, calc(100vw - 2 * var(--inset)));
@@ -89,58 +89,58 @@
   padding: 4px 0;
 }
 
-.maple-ui .fui-AccordionItem + .fui-AccordionItem {
+.tree-ui .fui-AccordionItem + .fui-AccordionItem {
   border-top: 1px solid #ffffff17;
 }
 
-.maple-ui .fui-AccordionHeader button {
+.tree-ui .fui-AccordionHeader button {
   font-weight: 600;
   font-size: 14px;
   padding: 10px 16px;
 }
 
-.maple-ui .fui-AccordionPanel {
+.tree-ui .fui-AccordionPanel {
   margin: 0;
   padding: 2px 18px 14px;
 }
 
-.maple-ui .field {
+.tree-ui .field {
   justify-content: space-between;
   font-size: 13px;
 }
 
-.maple-ui .field .fui-Input,
-.maple-ui .field .fui-Select {
+.tree-ui .field .fui-Input,
+.tree-ui .field .fui-Select {
   width: 146px;
 }
 
-.maple-ui .pair {
+.tree-ui .pair {
   margin-top: 8px;
 }
 
-.maple-ui .pair > * {
+.tree-ui .pair > * {
   flex: 1;
   min-width: 0;
 }
 
-.maple-ui .pair .fui-SpinButton {
+.tree-ui .pair .fui-SpinButton {
   flex: 0 0 80px;
 }
 
-.maple-ui .parameter-title {
+.tree-ui .parameter-title {
   font-size: 13px;
   justify-content: space-between;
 }
 
-.maple-ui .parameter + .parameter {
+.tree-ui .parameter + .parameter {
   margin-top: 12px;
 }
 
-.maple-ui .parameter .pair {
+.tree-ui .parameter .pair {
   margin-top: 0;
 }
 
-.maple-ui .playback {
+.tree-ui .playback {
   bottom: var(--inset);
   inset-inline: 0;
   margin-inline: auto;
@@ -151,36 +151,36 @@
   box-sizing: border-box;
 }
 
-.maple-ui #play {
+.tree-ui #play {
   min-width: 84px;
 }
 
-.maple-ui .timeline {
+.tree-ui .timeline {
   --accent: #bae591;
   flex: 1;
   min-width: 0;
 }
 
-.maple-ui .timeline[data-season="Summer"] {
+.tree-ui .timeline[data-season="Summer"] {
   --accent: #73d8aa;
 }
 
-.maple-ui .timeline[data-season="Autumn"] {
+.tree-ui .timeline[data-season="Autumn"] {
   --accent: #ffb171;
 }
 
-.maple-ui .timeline[data-season="Winter"] {
+.tree-ui .timeline[data-season="Winter"] {
   --accent: #b5dcfc;
 }
 
-.maple-ui .season-track {
+.tree-ui .season-track {
   position: relative;
   height: 22px;
   margin: 0 6px;
 }
 
-.maple-ui .season-track::before,
-.maple-ui .season-fill {
+.tree-ui .season-track::before,
+.tree-ui .season-fill {
   position: absolute;
   content: "";
   top: 9px;
@@ -190,12 +190,12 @@
   background: #e1f4ef33;
 }
 
-.maple-ui .season-fill {
+.tree-ui .season-fill {
   background: var(--accent);
   transition: background 350ms;
 }
 
-.maple-ui .season-fill::after {
+.tree-ui .season-fill::after {
   position: absolute;
   content: "";
   top: -4px;
@@ -208,7 +208,7 @@
 }
 
 /* The native range supplies keyboard and touch handling for the custom rail. */
-.maple-ui .season-track input {
+.tree-ui .season-track input {
   position: absolute;
   inset: 0 -6px;
   margin: 0;
@@ -217,23 +217,23 @@
   opacity: 0;
 }
 
-.maple-ui .season-track input:enabled {
+.tree-ui .season-track input:enabled {
   cursor: ew-resize;
 }
 
-.maple-ui .season-track:has(:focus-visible) {
+.tree-ui .season-track:has(:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.maple-ui .season-names,
-.maple-ui .speeds {
+.tree-ui .season-names,
+.tree-ui .speeds {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
 }
 
-.maple-ui .season-names button,
-.maple-ui .speeds button {
+.tree-ui .season-names button,
+.tree-ui .speeds button {
   font: inherit;
   color: var(--colorNeutralForeground2);
   border: 0;
@@ -242,23 +242,23 @@
   padding: 0;
 }
 
-.maple-ui .season-names button {
+.tree-ui .season-names button {
   font-size: 12px;
   line-height: 18px;
 }
 
-.maple-ui .season-names button:disabled {
+.tree-ui .season-names button:disabled {
   cursor: default;
   opacity: 1;
 }
 
-.maple-ui .season-names button[aria-current],
-.maple-ui .season-names button:enabled:hover {
+.tree-ui .season-names button[aria-current],
+.tree-ui .season-names button:enabled:hover {
   color: var(--accent);
   font-weight: 600;
 }
 
-.maple-ui .speeds {
+.tree-ui .speeds {
   padding: 3px;
   gap: 2px;
   background: #0003;
@@ -266,30 +266,30 @@
   border-radius: 10px;
 }
 
-.maple-ui .speeds button {
+.tree-ui .speeds button {
   font-size: 13px;
   min-width: 42px;
   height: 30px;
   border-radius: 7px;
 }
 
-.maple-ui .speeds button:hover {
+.tree-ui .speeds button:hover {
   background: #ffffff16;
 }
 
-.maple-ui .speeds button[aria-pressed="true"] {
+.tree-ui .speeds button[aria-pressed="true"] {
   background: #355444;
   color: #d8f9cf;
   font-weight: 600;
 }
 
-.maple-ui .layer-switches {
+.tree-ui .layer-switches {
   display: flex;
   flex-direction: column;
 }
 
-.maple-ui .playback [role="alert"],
-.maple-ui .playback [role="status"] {
+.tree-ui .playback [role="alert"],
+.tree-ui .playback [role="status"] {
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
@@ -303,7 +303,7 @@
 }
 
 @media (max-width: 640px) {
-  .maple-ui .playback {
+  .tree-ui .playback {
     width: 380px;
     display: grid;
     grid-template-columns: auto 1fr;
@@ -311,47 +311,47 @@
     padding: 9px;
   }
 
-  .maple-ui .timeline {
+  .tree-ui .timeline {
     grid-column: 1 / -1;
     grid-row: 1;
   }
 
-  .maple-ui .speeds button {
+  .tree-ui .speeds button {
     min-width: 0;
   }
 
-  .maple-ui .parameters {
+  .tree-ui .parameters {
     max-height: calc(100% - 3 * var(--inset) - 170px);
   }
 
-  .maple-ui.fui-FluentProvider {
+  .tree-ui.fui-FluentProvider {
     --inset: 12px;
   }
-  .maple-ui .hud {
+  .tree-ui .hud {
     padding: 9px 12px;
     min-width: 0;
   }
-  .maple-ui .overlay[data-open="true"] .hud {
+  .tree-ui .overlay[data-open="true"] .hud {
     display: none;
   }
-  .maple-ui dl {
+  .tree-ui dl {
     gap: 4px 8px;
   }
-  .maple-ui dd {
+  .tree-ui dd {
     font-size: 14px;
   }
 }
 
 @media (max-width: 360px) {
-  .maple-ui .actions .fui-Button[aria-expanded] {
+  .tree-ui .actions .fui-Button[aria-expanded] {
     width: 116px;
   }
-  .maple-ui .actions {
+  .tree-ui .actions {
     gap: 0;
     padding: 2px;
   }
 
-  .maple-ui .actions .fui-Button {
+  .tree-ui .actions .fui-Button {
     min-width: 0;
     padding-inline: 6px;
   }

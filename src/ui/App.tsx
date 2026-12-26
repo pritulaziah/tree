@@ -104,7 +104,7 @@ function App({ controller, camera, store }: AppProps) {
   }, []);
 
   return (
-    <FluentProvider theme={theme} className="maple-ui">
+    <FluentProvider theme={theme} className="tree-ui">
       {!visible && (
         <Button
           className="restore"

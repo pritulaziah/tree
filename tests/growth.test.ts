@@ -10,7 +10,7 @@ import {
 } from "../src/model";
 import { TICKS_PER_YEAR } from "../src/time";
 import { grow } from "../src/growth";
-import { defaults, rad } from "../src/maple";
+import { defaults, rad } from "../src/settings";
 
 // Uniform samples isolate CPU allocation from the GPU light and steering passes.
 function advance(tree: Tree, dominance = 0.6, exposure = 1, income = 0.01) {

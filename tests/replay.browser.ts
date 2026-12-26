@@ -2,7 +2,7 @@ import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { Controller } from "../src/controller";
 import { living, Vector3 } from "../src/model";
-import { defaults } from "../src/maple";
+import { defaults } from "../src/settings";
 import { Fields } from "../src/gpu/fields";
 import { PLAYBACK_TICK_MS, TICKS_PER_YEAR } from "../src/time";
 import { openScene } from "../src/scene";

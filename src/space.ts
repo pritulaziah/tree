@@ -1,5 +1,5 @@
 import { Vector3, variation, living, type Tree, type Attractor } from "./model";
-import type { Settings } from "./maple";
+import type { Settings } from "./settings";
 import { TICKS_PER_YEAR } from "./time";
 
 // Distance to the finite axis, including both end caps.

@@ -4,7 +4,7 @@ import { openScene } from "../src/scene";
 import { Fields } from "../src/gpu/fields";
 import { sample } from "../src/gpu/steering";
 import { initialTree, Vector3 } from "../src/model";
-import { defaults } from "../src/maple";
+import { defaults } from "../src/settings";
 
 let fields: Fields;
 

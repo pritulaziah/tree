@@ -3,7 +3,7 @@ import { test, expect } from "vitest";
 import { openScene } from "../src/scene";
 import { Controller } from "../src/controller";
 import { Fields } from "../src/gpu/fields";
-import { defaults } from "../src/maple";
+import { defaults } from "../src/settings";
 import { mountPanel } from "../src/ui/App";
 import { CameraControls } from "../src/view/camera";
 

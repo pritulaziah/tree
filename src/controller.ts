@@ -1,4 +1,4 @@
-import { validSettings, type Settings } from "./maple";
+import { validSettings, type Settings } from "./settings";
 import { isSpecies, speciesProfiles } from "./species";
 import { initialTree, type Tree } from "./model";
 import { refill, woodClearance } from "./space";

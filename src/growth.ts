@@ -15,7 +15,7 @@ import {
   type Segment,
 } from "./model";
 import { speciesProfiles } from "./species";
-import { rad, type Settings } from "./maple";
+import { rad, type Settings } from "./settings";
 import { siblingsOverlap } from "./space";
 import { TICKS_PER_YEAR } from "./time";
 import type { Summary } from "./gpu/steering";

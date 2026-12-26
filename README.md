@@ -1,4 +1,4 @@
-# Tree growth simulation
+# Tree
 
 Watch a tree grow from a single shoot and explore how light shapes its crown.
 

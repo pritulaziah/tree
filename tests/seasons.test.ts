@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Snapshot } from "../src/controller";
-import { defaults } from "../src/maple";
+import { defaults } from "../src/settings";
 import { initialTree, Vector3 } from "../src/model";
 import { FULL_LEAF_AREA } from "../src/phenology";
 import { leafAppearance } from "../src/view/seasons";

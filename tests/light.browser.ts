@@ -3,7 +3,7 @@ import { test, expect, beforeAll, afterAll } from "vitest";
 import { openScene } from "../src/scene";
 import { Fields } from "../src/gpu/fields";
 import { initialTree, Vector3 } from "../src/model";
-import { defaults } from "../src/maple";
+import { defaults } from "../src/settings";
 import { seasonalLight } from "../src/phenology";
 import { yearPhase } from "../src/time";
 import { sample } from "../src/gpu/steering";

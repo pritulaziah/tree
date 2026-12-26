@@ -1,6 +1,6 @@
 import { test, expect, vi } from "vitest";
 import { Controller } from "../src/controller";
-import { defaults } from "../src/maple";
+import { defaults } from "../src/settings";
 import { PLAYBACK_TICK_MS } from "../src/time";
 import { sample } from "../src/gpu/steering";
 import { living, Vector3 } from "../src/model";

@@ -1,4 +1,4 @@
-# Develop Maple
+# Develop Tree
 
 ## Set up the project
 
@@ -40,7 +40,7 @@ Follow a single growth step through the application.
    opening schedule for each leaf. Growth uses the destination tick.
    The next GPU dispatch receives only leaves with positive open area.
    Change growth presets in [species.ts](src/species.ts). Shared settings
-   and validation live in [maple.ts](src/maple.ts).
+   and validation live in [settings.ts](src/settings.ts).
 4. [Tree geometry](src/view/tree.ts) and [environment](src/view/environment.ts)
    display committed state. [Seasons](src/view/seasons.ts) samples the same
    opening schedule at the displayed phase. Previewing another season

@@ -14,7 +14,7 @@ import {
 } from "@fluentui/react-components";
 import { Info16Regular } from "@fluentui/react-icons";
 import type { Controller } from "../controller";
-import { ranges, validSeed as isValidSeed, type Settings } from "../maple";
+import { ranges, validSeed as isValidSeed, type Settings } from "../settings";
 import { isSpecies, speciesProfiles } from "../species";
 import type { CameraControls, CameraMode } from "../view/camera";
 

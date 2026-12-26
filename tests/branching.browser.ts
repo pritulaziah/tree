@@ -5,7 +5,7 @@ import { openScene } from "../src/scene";
 import { Fields } from "../src/gpu/fields";
 import { sample } from "../src/gpu/steering";
 import { grow } from "../src/growth";
-import { defaults } from "../src/maple";
+import { defaults } from "../src/settings";
 
 test("renewed light activates new lateral", async () => {
   const fields = new Fields(

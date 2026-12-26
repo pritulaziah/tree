@@ -1,5 +1,5 @@
 import { Vector3, type Tree } from "../model";
-import type { Settings } from "../maple";
+import type { Settings } from "../settings";
 import type { Fields } from "./fields";
 import ownership from "./ownership.wgsl?raw";
 import reduction from "./reduction.wgsl?raw";

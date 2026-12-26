@@ -5,7 +5,7 @@ import { Controller } from "../src/controller";
 import { openScene } from "../src/scene";
 import { createTreeView } from "../src/view/tree";
 import { createEnvironment } from "../src/view/environment";
-import { defaults } from "../src/maple";
+import { defaults } from "../src/settings";
 import { Fields } from "../src/gpu/fields";
 import { PLAYBACK_SPEEDS, PLAYBACK_TICK_MS } from "../src/time";
 import { recordFrame } from "../src/metrics";
