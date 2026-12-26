@@ -265,6 +265,39 @@ test("a distant fork increases basal growth in the same growing tick", () => {
   );
 });
 
+test("longer shoots and more open leaf area each increase basal support", () => {
+  function radius(length: number, area: number) {
+    const tree = stemWithFork(false, 2);
+    for (const segment of tree.segments.slice(1)) {
+      segment.tip.y = 0.11 + (segment.id - 1) * length;
+      tree.leaves.push({
+        id: tree.leaves.length + 1,
+        segmentId: segment.id,
+        normal: Vector3.Up(),
+        area,
+        capacity: 0.012,
+        side: 1,
+      });
+    }
+    // Identical topology, basal height, reserve and light income.
+    const next = advance(tree, 0.6, 1, 0);
+    expect(growthCost(tree, next) + next.reserve).toBeCloseTo(1.9988, 10);
+    return next.segments[0].radius;
+  }
+
+  expect(radius(0.2, 0.006)).toBeGreaterThan(radius(0.05, 0.006));
+  expect(radius(0.1, 0.012)).toBeGreaterThan(radius(0.1, 0.003));
+});
+
+test("splitting the same bare stem into more internodes preserves basal support", () => {
+  const fine = stemWithFork(false, 2);
+  const coarse = stemWithFork(false, 2);
+  coarse.segments.length = 2;
+  coarse.segments[1].tip.y = fine.segments.at(-1)!.tip.y;
+  const base = (tree: Tree) => advance(tree, 0.6, 1, 0).segments[0].radius;
+  expect(base(fine)).toBeCloseTo(base(coarse), 10);
+});
+
 test.each([1, 0.00131])(
   "stem taper survives a shared reserve of %s",
   (reserve) => {

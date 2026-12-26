@@ -609,6 +609,12 @@ function distributeGrowth(
 const WOOD_COST = 1000;
 const LEAF_COST = 0.2;
 
+// One reference shoot carries two 120 cm² blades on 10 cm of wood.
+// The weights are visual calibration parameters. Supported wood retains
+// most of its load when the leaves fall, and existing wood never shrinks.
+const WOOD_LOAD_PER_METRE = 0.65 / 0.1;
+const LEAF_LOAD_PER_SQUARE_METRE = 0.35 / 0.024;
+
 function fundTissues(tree: Tree, rates: SeasonalRates) {
   // Leaf fall may continue briefly after the cambium has stopped.
   if (!rates.thickening || !tree.reserve) {
@@ -621,10 +627,13 @@ function fundTissues(tree: Tree, rates: SeasonalRates) {
     return;
   }
 
-  // Count one pipe of twig cross section per internode. Passing the full
-  // load down the tree lets even a distant fork affect the base this tick.
+  // Start with the open area paid for on the last tick. Counting future
+  // capacity would let unfunded leaves thicken their own support.
   const profile = speciesProfiles[tree.species];
-  const pipes = new Uint32Array(tree.segments.length).fill(1);
+  const load = new Float64Array(tree.segments.length);
+  for (const leaf of tree.leaves) {
+    load[leaf.segmentId - 1] += leaf.area * LEAF_LOAD_PER_SQUARE_METRE;
+  }
   const radialGrowth = new Float64Array(tree.segments.length);
   const leafGrowth = new Float64Array(tree.leaves.length);
   const livingSegments = new Set(
@@ -636,23 +645,25 @@ function fundTissues(tree: Tree, rates: SeasonalRates) {
   // funded fraction. Collect all requests before spending on any one limb.
   for (let i = tree.segments.length - 1; i >= 0; i--) {
     const segment = tree.segments[i];
-    // Only the local cambium responds gradually. The lower stem needs
-    // extra support, which fades over the first 0.6 m of trunk height.
-    const taper =
-      segment.order === 0 ? 1 + 0.2 * Math.exp(-segment.tip.y / 0.6) : 1;
-    const target = TWIG_RADIUS * Math.sqrt(pipes[i]) * taper * profile.support;
-    const radius =
-      segment.radius +
-      0.06 * rates.thickening * Math.max(0, target - segment.radius);
-    radialGrowth[i] = radius ** 2 - segment.radius ** 2;
     const length = Vector3.Distance(
       segment.tip,
       segmentBase(tree.segments, segment),
     );
+    load[i] += length * WOOD_LOAD_PER_METRE;
+
+    // Only the local cambium responds gradually. The lower stem needs
+    // extra support, which fades over the first 0.6 m of trunk height.
+    const taper =
+      segment.order === 0 ? 1 + 0.2 * Math.exp(-segment.tip.y / 0.6) : 1;
+    const target = TWIG_RADIUS * Math.sqrt(load[i]) * taper * profile.support;
+    const radius =
+      segment.radius +
+      0.06 * rates.thickening * Math.max(0, target - segment.radius);
+    radialGrowth[i] = radius ** 2 - segment.radius ** 2;
     cost += WOOD_COST * Math.PI * length * radialGrowth[i];
 
     if (segment.parentId) {
-      pipes[segment.parentId - 1] += pipes[i];
+      load[segment.parentId - 1] += load[i];
       if (livingSegments.has(segment.id)) {
         livingSegments.add(segment.parentId);
       }
