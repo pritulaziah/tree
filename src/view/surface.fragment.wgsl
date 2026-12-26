@@ -53,18 +53,29 @@ fn sunlight(point: vec3f, incidence: f32) -> f32 {
 var barkSampler: sampler;
 var bark: texture_2d<f32>;
 
-fn woodColor(point: vec3f, uv: vec2f, normal: vec3f, light: f32) -> vec3f {
-    // U wraps once around the axis. V follows the chord lengths in metres.
-    // Recover circumference from the local UV frame even on sloping limbs.
+fn barkSample(uv: vec2f, girth: f32) -> vec4f {
+    // Anchor the grain near the middle of the wrap. A small longitudinal
+    // drift keeps consecutive tiles from repeating in the same column.
+    let arc = (uv.x - 0.43) * girth + 0.045 * uv.y;
+    let coords = vec2f(arc, uv.y) / BARK_TILE + vec2f(0.43, 0.0);
+    let adjacent = coords - vec2f(girth / BARK_TILE.x, 0.0);
+    let primary = textureSample(bark, barkSampler, coords);
+    let dx = dpdx(adjacent);
+    let dy = dpdy(adjacent);
+    if (uv.x < 0.86) {
+        return primary;
+    }
+    // The last strip approaches the same value and slope as the first.
+    let wrapped = textureSampleGrad(bark, barkSampler, adjacent, dx, dy);
+    return mix(primary, wrapped, smoothstep(0.86, 1.0, uv.x));
+}
+
+fn woodColor(point: vec3f, uv: vec2f, normal: vec3f, light: f32, girth: f32) -> vec3f {
     let dx = dpdx(point);
     let dy = dpdy(point);
-    let du = dpdx(uv);
-    let dv = dpdy(uv);
-    let det = abs(du.x * dv.y - du.y * dv.x);
-    let circumference = length(dx * dv.y - dy * du.y) / max(1e-12, det);
-    let maturity = smoothstep(0.025, 0.22, circumference);
+    let maturity = smoothstep(0.025, 0.22, girth);
 
-    let sample = textureSample(bark, barkSampler, uv * vec2f(1.0, 1.0 / BARK_TILE.y));
+    let sample = barkSample(uv, girth);
     let shoot = vec3f(0.48, 0.34, 0.19);
     let pigment = mix(shoot, sample.rgb, 0.13 + 0.87 * maturity);
 
@@ -238,7 +249,7 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
     color = budColor(uv, normal, normalize(uniforms.cameraPosition - position), light, fragmentInputs.organData.x);
 #endif
 #ifdef WOOD
-    color = woodColor(position, uv, normal, light);
+    color = woodColor(position, uv, normal, light, fragmentInputs.organData.x);
 #endif
 #ifdef LEAF
     let data = fragmentInputs.organData;

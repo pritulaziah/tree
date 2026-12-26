@@ -28,6 +28,10 @@ export function createBarkSelector(scene: Scene, wood: ShaderMaterial) {
     Constants.TEXTURE_CREATIONFLAG_STORAGE,
   );
   texture.name = "Bark pigment and height";
+  // RawTexture clamps by default. Beyond the first tile this would
+  // stretch the last texel along the rest of the trunk and branches.
+  texture.wrapU = Texture.WRAP_ADDRESSMODE;
+  texture.wrapV = Texture.WRAP_ADDRESSMODE;
   wood.setTexture("bark", texture);
 
   // Match the two 16-byte rows of BarkParams in bark.wgsl.

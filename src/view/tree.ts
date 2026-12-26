@@ -2,7 +2,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
-import { SEEDLING_RADIUS, Vector3, transportFrame } from "../model";
+import { SEEDLING_RADIUS, Vector3, transportFrame, variation } from "../model";
 import type { Snapshot } from "../controller";
 import { buildBud, updateBuds } from "./buds";
 import { buildLeafBlade } from "./leaf";
@@ -35,7 +35,7 @@ export function createTreeView(scene: Scene) {
   leaves.alwaysSelectAsActiveMesh = true;
 
   let lastSignature = "";
-  let segmentCount = 0;
+  let path: ReturnType<typeof woodPath> | undefined;
   const matrix = Matrix.Identity();
 
   return (state: Snapshot) => {
@@ -49,7 +49,7 @@ export function createTreeView(scene: Scene) {
       species = tree.species;
       blade = buildLeafBlade(leaves, species);
       updateLeafTexture(leafTexture, species);
-      segmentCount = 0;
+      path = undefined;
       lastSignature = "";
     }
 
@@ -70,9 +70,25 @@ export function createTreeView(scene: Scene) {
     lastSignature = signature;
     shadowMap.resetRefreshCounter();
 
-    const resize = segmentCount !== tree.segments.length;
-    const { tips, tangents, radii } = updateWood(state, wood, resize);
-    segmentCount = tree.segments.length;
+    // Winter ticks and season previews often change only the foliage.
+    // Existing tips are immutable, so a shared tip and a settled radius
+    // identify a ring that needs no interpolation or new GPU upload.
+    const last = path;
+    const resize = last?.tips.length !== tree.segments.length;
+    if (
+      !last ||
+      resize ||
+      tree.segments.some(
+        (segment, i) =>
+          segment.tip !== last.tips[i] ||
+          segment.radius !== last.radii[i] ||
+          (fraction < 1 &&
+            segment.radius !== state.previous.segments[i]?.radius),
+      )
+    ) {
+      path = updateWood(state, wood, resize);
+    }
+    const { tips, tangents, radii } = path!;
 
     updateBuds(state, buds, tips, tangents, radii, matrix);
     updateLeaves(state, leaves, tips, tangents, matrix, blade);
@@ -127,9 +143,17 @@ function updateWood(state: Snapshot, wood: Mesh, resize: boolean) {
   const { tips, tangents, radii } = woodPath(state);
   const stride = circle.length;
   const vertexCount = segments.length * RINGS * stride;
-  const positions = new Float32Array(vertexCount * 3);
-  const normals = new Float32Array(positions.length);
-  const uv = resize ? new Float32Array(vertexCount * 2) : null;
+  // Each attribute has a dedicated, tightly packed float buffer. Reuse
+  // its CPU array while the same set of segments thickens.
+  function attribute(kind: string) {
+    return resize
+      ? new Float32Array(vertexCount * 3)
+      : (wood.getVerticesData(kind) as Float32Array);
+  }
+
+  const positions = attribute("position");
+  const normals = attribute("normal");
+  const uv = attribute("uv");
   const indices: number[] = [];
   const frames: Vector3[] = [];
   const distances = new Float32Array(segments.length);
@@ -140,11 +164,15 @@ function updateWood(state: Snapshot, wood: Mesh, resize: boolean) {
     const tip = tips[i];
     const continues = segments[parent]?.order === segment.order;
 
-    // Follow chord lengths along each axis so bark grain also runs along
-    // horizontal limbs. Use the final chord to keep UVs stable during growth.
-    const startDistance = continues ? distances[parent] : 0;
-    distances[i] = startDistance + Vector3.Distance(base, segment.tip);
+    // Each lateral starts at a different position in the same bark map.
+    // Unfold its grain along the visible chord as the tip extends.
+    const startDistance = continues
+      ? distances[parent]
+      : parent < 0
+        ? 0
+        : variation(state.tree.seed, segment.id, 0, 41);
     const length = Vector3.Distance(base, tip);
+    distances[i] = startDistance + length;
     const end = tangents[i];
     let start = end;
     let baseRadius = radii[i];
@@ -214,27 +242,28 @@ function updateWood(state: Snapshot, wood: Mesh, resize: boolean) {
         }
       }
 
-      if (uv) {
-        for (let side = 0; side < stride; side++) {
-          const vertex = first + side;
-          uv[2 * vertex] = side / SIDES;
-          uv[2 * vertex + 1] =
-            startDistance + t * (distances[i] - startDistance);
-          if (ring < RINGS - 1 && side < SIDES) {
-            indices.push(
-              vertex,
-              vertex + 1,
-              vertex + stride,
-              vertex + stride,
-              vertex + 1,
-              vertex + stride + 1,
-            );
-          }
+      // Keep angular position separate from girth so the shader can
+      // close the seam even for a non-integer number of repeats.
+      const girth = 2 * Math.PI * radius;
+      for (let side = 0; side < stride; side++) {
+        const vertex = first + side;
+        uv[3 * vertex] = side / SIDES;
+        uv[3 * vertex + 1] = startDistance + t * length;
+        uv[3 * vertex + 2] = girth;
+        if (resize && ring < RINGS - 1 && side < SIDES) {
+          indices.push(
+            vertex,
+            vertex + 1,
+            vertex + stride,
+            vertex + stride,
+            vertex + 1,
+            vertex + stride + 1,
+          );
         }
       }
     }
     // Close the tip so a bare shoot is solid when viewed from above.
-    if (uv) {
+    if (resize) {
       const cap = ((i + 1) * RINGS - 1) * stride;
       for (let side = 1; side < SIDES - 1; side++) {
         indices.push(cap, cap + side, cap + side + 1);
@@ -243,15 +272,15 @@ function updateWood(state: Snapshot, wood: Mesh, resize: boolean) {
     frames.push(right);
   }
 
-  // UVs and indices stay fixed while only length and thickness change.
-  if (uv) {
+  if (resize) {
     wood.setVerticesData("position", positions, true);
     wood.setVerticesData("normal", normals, true);
-    wood.setVerticesData("uv", uv);
+    wood.setVerticesData("uv", uv, true, 3);
     wood.setIndices(indices);
   } else {
     wood.updateVerticesData("position", positions);
     wood.updateVerticesData("normal", normals);
+    wood.updateVerticesData("uv", uv);
   }
 
   return { tips, tangents, radii };

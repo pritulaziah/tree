@@ -1,5 +1,6 @@
 import "@babylonjs/core/Engines/WebGPU/Extensions/engine.readTexture";
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { test, expect, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -330,9 +331,19 @@ test("the root flare develops with the trunk and eases into the first node", asy
       draw(state);
       const mesh = scene.getMeshByName("Wood")!;
       const positions = mesh.getVerticesData("position")!;
-      return [0, 1, 2, 3].map((i) =>
-        Math.hypot(positions[i * 30], positions[i * 30 + 2]),
-      );
+      const uv = mesh.getVerticesData("uv")!;
+      return [0, 1, 2, 3].map((i) => {
+        const radius = Math.hypot(positions[i * 30], positions[i * 30 + 2]);
+        // Both sides of the duplicated seam must agree on the physical
+        // distance around the ring as the existing mesh gains girth.
+        for (const side of [0, 9]) {
+          const start = (i * 10 + side) * 3;
+          expect(uv[start]).toBe(side / 9);
+          expect(uv[start + 1]).toBeCloseTo((0.11 * i) / 3, 6);
+          expect(uv[start + 2]).toBeCloseTo(2 * Math.PI * radius, 6);
+        }
+        return radius;
+      });
     };
     const seedling = sample();
     expect(seedling[0]).toBeCloseTo(seedling[3], 6);
@@ -351,6 +362,15 @@ test("the root flare develops with the trunk and eases into the first node", asy
     expect(mature[0]).toBeGreaterThan(mature[3]);
     expect(mature[0] - mature[1]).toBeGreaterThan(mature[2] - mature[3]);
     expect(mature[3]).toBeCloseTo(0.05, 6);
+
+    // Previewing winter changes the foliage, without moving wood.
+    const wood = scene.getMeshByName("Wood") as Mesh;
+    const upload = vi.spyOn(wood, "updateVerticesData");
+    state.previewing = true;
+    state.season = 0.9;
+    draw(state);
+    expect(upload).not.toHaveBeenCalled();
+    upload.mockRestore();
   } finally {
     scene.getEngine().dispose();
   }
@@ -591,6 +611,10 @@ test("species switch changes bud arrangement and foliage in place across winters
   ]);
 
   try {
+    const bark = shared.find((map) => map.name === "Bark pigment and height")!;
+    expect(bark.wrapU).toBe(Texture.WRAP_ADDRESSMODE);
+    expect(bark.wrapV).toBe(Texture.WRAP_ADDRESSMODE);
+
     for (const species of ["maple", "oak", "birch", "pine", "maple"] as const) {
       controller.send({ type: "Edit", values: { species } });
       controller.send({ type: "Advance", value: 3 });

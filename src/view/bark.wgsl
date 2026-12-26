@@ -79,10 +79,10 @@ fn barkSample(p: vec2f) -> vec4f {
         let t = p + vec2f(0.0, 0.006 * slow + 0.002 * cloud + 0.0019 * rough);
         let paper = noise(t * vec2f(26.0, 84.0));
         let stripe = noise(t * vec2f(34.0, 490.0));
-        let spots = noise(t * vec2f(14.0, 148.0));
+        let spots = noise(t * vec2f(17.0, 119.0));
         let broken = 0.62 * spots + 0.38 * stripe + 0.45 * grit;
-        let scars = smoothstep(0.692, 0.80, broken);
-        let dash = smoothstep(0.76, 0.87, stripe + 0.65 * grit);
+        let scars = smoothstep(0.67, 0.79, broken);
+        let dash = smoothstep(0.80, 0.91, stripe + 0.65 * grit);
         let char = max(scars, 0.86 * dash);
         var dye = mix(vec3f(0.69, 0.61, 0.53), vec3f(0.99, 0.965, 0.91), 0.50 * paper + 0.50 * slow + 0.16);
         dye += 0.57 * grit + 0.08 * (stripe - 0.5);
@@ -93,10 +93,10 @@ fn barkSample(p: vec2f) -> vec4f {
 
     var size = vec2f(53.0, 8.5);
     if (species == OAK) {
-        size = vec2f(39.0, 8.5);
+        size = vec2f(45.0, 6.5);
     }
     if (species == PINE) {
-        size = vec2f(23.0, 15.0);
+        size = vec2f(33.0, 21.0);
     }
 
     let cells = barkCells(q * size);
@@ -111,31 +111,33 @@ fn barkSample(p: vec2f) -> vec4f {
 
     if (species == PINE) {
         // Scots pine sheds thin scales from larger copper plates.
-        let split = 1.0 - smoothstep(-0.01, 0.14, flank);
+        // Interrupt the outlines so adjoining scales do not form a mosaic.
+        let split = (1.0 - smoothstep(-0.01, 0.12, flank)) * (0.36 + 0.64 * fleck);
         let peel = smoothstep(0.35, 0.79, 0.66 * small.y + 0.34 * cloud + 0.6 * rough);
-        dye = mix(vec3f(0.375, 0.267, 0.211), vec3f(0.71, 0.418, 0.223), cells.y);
-        dye = mix(dye, vec3f(0.51, 0.442, 0.378), peel * 0.91);
-        dye += 0.81 * grit + 0.125 * (cloud - 0.5);
-        dye *= 1.0 - 0.62 * split - 0.24 * hairline;
-        relief = 0.0026 * smoothstep(0.0, 0.27, flank) + 0.00073 * (peel - hairline + 0.86 * rough);
+        dye = mix(vec3f(0.33, 0.25, 0.19), vec3f(0.62, 0.385, 0.232), cells.y);
+        dye = mix(dye, vec3f(0.48, 0.415, 0.352), peel);
+        dye += 0.62 * grit + 0.12 * (cloud - 0.5);
+        dye *= 1.0 - 0.46 * split - 0.21 * hairline;
+        relief = 0.0015 * smoothstep(0.0, 0.27, flank) + 0.00064 * (peel - hairline + 0.86 * rough);
     } else if (species == OAK) {
         // Oak has deep furrows with broad shoulders between them.
-        let split = 1.0 - smoothstep(-0.025, 0.206, flank + 0.09 * (fiber - 0.5));
+        let split = 1.0 - smoothstep(-0.025, 0.15, flank + 0.15 * (fiber - 0.5));
         let ridge = smoothstep(0.0, 0.47, flank);
         let tone = 0.42 * cells.y + 0.35 * ridge + 0.23 * fiber;
         dye = mix(vec3f(0.34, 0.246, 0.184), vec3f(0.593, 0.52, 0.416), tone);
-        dye += 0.81 * grit + 0.17 * (fiber - 0.5);
-        dye *= 1.0 - 0.62 * split - 0.17 * hairline;
-        dye = mix(dye, vec3f(0.57, 0.59, 0.49), moss * 0.75);
-        relief = 0.0038 * ridge + 0.0011 * (fiber - 0.58 * hairline + rough * 0.70);
+        dye += 0.72 * grit + 0.14 * (fiber - 0.5);
+        dye *= 1.0 - 0.48 * split - 0.18 * hairline;
+        let patches = smoothstep(0.55, 0.84, 0.41 * slow + 0.36 * cloud + 0.23 * fleck + grit);
+        dye = mix(dye, vec3f(0.58, 0.61, 0.53), patches * 0.84);
+        relief = 0.0022 * ridge + 0.00077 * (fiber - 0.58 * hairline + rough * 0.70);
     } else {
         // Maple keeps a finer grain with intermittent shallow cracks.
         let crack = groove * smoothstep(0.29, 0.83, cloud + rough);
         let tone = 0.50 * slow + 0.28 * fleck + 0.22 * cells.y;
         dye = mix(vec3f(0.323, 0.244, 0.177), vec3f(0.57, 0.53, 0.447), tone);
-        dye += 0.60 * grit + 0.105 * (fiber - 0.5);
+        dye += 0.48 * grit + 0.085 * (fiber - 0.5);
         dye *= 1.0 - 0.53 * crack - 0.12 * hairline;
-        dye = mix(dye, vec3f(0.61, 0.646, 0.533), moss * 0.72);
+        dye = mix(dye, vec3f(0.56, 0.56, 0.46), moss * 0.48);
         relief = 0.00066 * (fiber * 0.66 + rough - 0.95 * crack - 0.27 * hairline);
     }
 

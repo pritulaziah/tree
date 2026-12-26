@@ -3,7 +3,11 @@ attribute position: vec3f;
 
 #ifndef CASTER
 attribute normal: vec3f;
+#ifdef WOOD
+attribute uv: vec3f;
+#else
 attribute uv: vec2f;
+#endif
 uniform viewProjection: mat4x4f;
 varying worldPosition: vec3f;
 varying worldNormal: vec3f;
@@ -116,12 +120,16 @@ fn main(input: VertexInputs) -> FragmentInputs {
     vertexOutputs.organData = data;
     vertexOutputs.bladeAxis = normalize(transform[2].xyz);
 #else
+#ifdef WOOD
+    vertexOutputs.organData = vec4f(vertexInputs.uv.z, 0, 0, 0);
+#else
     vertexOutputs.organData = vec4f(1);
+#endif
 #endif
 #endif
     vertexOutputs.worldPosition = position;
     vertexOutputs.worldNormal = normalize((transform * vec4f(normal, 0)).xyz);
-    vertexOutputs.surfaceUV = vertexInputs.uv;
+    vertexOutputs.surfaceUV = vertexInputs.uv.xy;
     vertexOutputs.position = uniforms.viewProjection * vec4f(position, 1);
 #endif
 }
