@@ -28,7 +28,7 @@ function showStartupError(title: string, body: string, label: string) {
 }
 
 async function start(): Promise<void> {
-  message.textContent = "Preparing WebGPU and maple materials…";
+  message.textContent = "Preparing WebGPU and tree materials…";
 
   try {
     const inspect =

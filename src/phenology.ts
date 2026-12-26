@@ -1,7 +1,8 @@
 import { variation, type Leaf, type Tree } from "./model";
+import { speciesProfiles } from "./species";
 import { yearPhase } from "./time";
 
-export const FULL_LEAF_AREA = 0.012;
+export const FULL_LEAF_AREA = speciesProfiles.maple.leafArea;
 
 function smoothStep(start: number, end: number, value: number) {
   const t = Math.min(1, Math.max(0, (value - start) / (end - start)));
@@ -46,6 +47,11 @@ export type SeasonalRates = ReturnType<typeof seasonalRates>;
 export function leafOpening(tree: Tree, leaf: Leaf, phase: number) {
   const segment = tree.segments[leaf.segmentId - 1];
   const seed = variation(tree.seed, leaf.id, segment.birthTick, 33);
+  // A release phase outside the calendar keeps needles on the stem.
+  // The tissue budget controls expansion and retirement of each cohort.
+  if (tree.species === "pine") {
+    return { seed, release: 2, unfolding: 1, fraction: 1 };
+  }
   const unfolding = smoothStep(0, 0.11, phase - seed * 0.11);
   // The GPU reads the previous revision. Close even the latest leaves
   // before the final autumn tick so the first winter sample is bare.

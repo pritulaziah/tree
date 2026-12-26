@@ -88,7 +88,8 @@ fn main(input: VertexInputs) -> FragmentInputs {
     let data = vertexInputs.detail;
     // Keep a little individual curl even when the blade is fully open.
     let curl = 0.17 * (data.x - 0.5);
-    let fold = mix(1.17, curl, smoothstep(0.0, 0.88, data.y));
+    // Evergreen tufts use rigid needles instead of a folded blade.
+    let fold = select(mix(1.17, curl, smoothstep(0.0, 0.88, data.y)), 0.0, data.w > 1.0);
     let c = cos(fold);
     let s = sign(local.x) * sin(fold);
     local = foldBlade(local, c, s);

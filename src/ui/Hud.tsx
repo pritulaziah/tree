@@ -21,7 +21,9 @@ export function Hud({ summary }: { summary: Summary }) {
           <dd>{summary.branches}</dd>
         </div>
         <div>
-          <dt>Leaves</dt>
+          <dt>
+            {summary.settings.species === "pine" ? "Needle tufts" : "Leaves"}
+          </dt>
           <dd>{summary.leaves.toLocaleString("en-US")}</dd>
         </div>
       </dl>

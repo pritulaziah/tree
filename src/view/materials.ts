@@ -12,8 +12,8 @@ import { createLeafTexture } from "./leafTexture";
 import vertex from "./surface.vertex.wgsl?raw";
 import fragment from "./surface.fragment.wgsl?raw";
 import projection from "./projection.wgsl?raw";
-import barkUrl from "./textures/bark_brown_02_diff.webp";
-import normalUrl from "./textures/bark_brown_02_nor_gl.webp";
+import { createBarkSelector } from "./bark";
+import surfaceCommon from "./surface.common.wgsl?raw";
 
 function createMaterials(scene: Scene) {
   // A single red channel holds light-space depth. The hardware depth buffer
@@ -34,7 +34,7 @@ function createMaterials(scene: Scene) {
       scene,
       {
         vertexSource: projection + vertex,
-        fragmentSource: projection + fragment,
+        fragmentSource: projection + surfaceCommon + fragment,
       },
       {
         shaderLanguage: ShaderLanguage.WGSL,
@@ -53,6 +53,7 @@ function createMaterials(scene: Scene) {
           "season",
           "style",
           "leafMaterial",
+          "species",
           "background",
           "scale",
           "extent",
@@ -68,19 +69,19 @@ function createMaterials(scene: Scene) {
   }
 
   const materials = {
-    wood: create("Maple bark", "WOOD"),
-    bud: create("Maple bud scales", "BUD"),
-    leaf: create("Maple leaves", "LEAF"),
+    wood: create("Bark", "WOOD"),
+    bud: create("Bud scales", "BUD"),
+    leaf: create("Foliage", "LEAF"),
     ground: create("Shadow receiver", "GROUND"),
     caster: create("Wood depth", "WOOD", true),
     budCaster: create("Bud depth", "BUD", true),
     leafCaster: create("Leaf depth", "LEAF", true),
   };
 
-  materials.wood.setTexture("bark", new Texture(barkUrl, scene));
-  materials.wood.setTexture("barkNormal", new Texture(normalUrl, scene));
-  materials.leaf.setTexture("leafRelief", createLeafTexture(scene));
-  return { materials, shadowMap };
+  const selectBark = createBarkSelector(scene, materials.wood);
+  const leafTexture = createLeafTexture(scene);
+  materials.leaf.setTexture("leafRelief", leafTexture);
+  return { materials, shadowMap, leafTexture, selectBark };
 }
 
 // Tests and the application can construct the environment or the tree first.

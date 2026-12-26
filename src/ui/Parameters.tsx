@@ -15,6 +15,7 @@ import {
 import { Info16Regular } from "@fluentui/react-icons";
 import type { Controller } from "../controller";
 import { ranges, validSeed as isValidSeed, type Settings } from "../maple";
+import { isSpecies, speciesProfiles } from "../species";
 import type { CameraControls, CameraMode } from "../view/camera";
 
 type Key<T> = {
@@ -108,7 +109,7 @@ function Parameter({
             // leaving the field supplies only the unparsed display text.
             const text = data.displayValue?.trim().replace(",", ".");
             const next = data.value ?? (text ? Number(text) : NaN);
-            const precision = step === 1 ? 0 : 2;
+            const precision = Math.round(-Math.log10(step));
             commit(Number(next.toFixed(precision)));
           }}
         />
@@ -165,6 +166,27 @@ function Parameters({ controller, camera, settings }: ParameterPanelProps) {
   return (
     <Accordion multiple collapsible defaultOpenItems={["Simulation", "Camera"]}>
       <Group title="Simulation">
+        <label className="field">
+          Species
+          <Select
+            size="small"
+            aria-label="Species"
+            value={settings.species}
+            onChange={(_, { value }) => {
+              if (isSpecies(value)) {
+                edit({ species: value });
+                setSeed(String(controller.state.settings.seed));
+              }
+            }}
+          >
+            {Object.entries(speciesProfiles).map(([id, profile]) => (
+              <option key={id} value={id}>
+                {profile.label}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <small>Changing species restarts growth with the current seed.</small>
         <label className="field">
           Seed
           <Input
@@ -244,6 +266,7 @@ function Parameters({ controller, camera, settings }: ParameterPanelProps) {
           "length",
           "Internode (m)",
           "Set the base length of a new stem segment.",
+          0.001,
         )}
         {range(
           "dominance",

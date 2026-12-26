@@ -6,12 +6,15 @@ import { SEEDLING_RADIUS, Vector3, transportFrame } from "../model";
 import type { Snapshot } from "../controller";
 import { buildBud, updateBuds } from "./buds";
 import { buildLeafBlade } from "./leaf";
+import { updateLeafTexture } from "./leafTexture";
+import type { Species } from "../species";
 import { sceneMaterials } from "./materials";
 import { leafAppearance } from "./seasons";
 import { TICKS_PER_YEAR } from "../time";
 
 export function createTreeView(scene: Scene) {
-  const { materials, shadowMap } = sceneMaterials(scene);
+  const { materials, shadowMap, leafTexture, selectBark } =
+    sceneMaterials(scene);
   const wood = new Mesh("Wood", scene);
   const leaves = new Mesh("Leaves", scene);
   const buds = new Mesh("Buds", scene);
@@ -26,7 +29,8 @@ export function createTreeView(scene: Scene) {
   shadowMap.setMaterialForRendering(buds, materials.budCaster);
   shadowMap.setMaterialForRendering(wood, materials.caster);
   shadowMap.setMaterialForRendering(leaves, materials.leafCaster);
-  const blade = buildLeafBlade(leaves);
+  let species: Species = "maple";
+  let blade = buildLeafBlade(leaves, species);
   wood.alwaysSelectAsActiveMesh = true;
   leaves.alwaysSelectAsActiveMesh = true;
 
@@ -37,6 +41,17 @@ export function createTreeView(scene: Scene) {
   return (state: Snapshot) => {
     const tree = state.tree;
     const fraction = state.fraction;
+
+    selectBark(tree.species, tree.seed);
+
+    // Only the blade mesh and vein map change in the shared foliage material.
+    if (species !== tree.species) {
+      species = tree.species;
+      blade = buildLeafBlade(leaves, species);
+      updateLeafTexture(leafTexture, species);
+      segmentCount = 0;
+      lastSignature = "";
+    }
 
     // Quantize interpolation to six mesh updates per tick on fast displays.
     const signature = [
@@ -276,21 +291,28 @@ function updateLeaves(
       .subtract(tips[segment.parentId - 1] ?? Vector3.Zero())
       .normalize();
     const frame = transportFrame(segment.frame, stem, axis);
+    const angle = segment.angle + (leaf.offset ?? 0);
     const right = frame
-      .scale(Math.cos(segment.angle))
-      .add(Vector3.Cross(axis, frame).scale(Math.sin(segment.angle)))
+      .scale(Math.cos(angle))
+      .add(Vector3.Cross(axis, frame).scale(Math.sin(angle)))
       .scale(leaf.side);
 
     // Orient the expanded leaf once, then carry its frame back toward
     // the bud. Crossing the bud direction with world up can flip a leaf.
     const extended = right
-      .add(axis.scale(0.26))
-      .add(new Vector3(0, 0.21 - 0.64 * seed, 0))
+      .add(axis.scale(tree.species === "maple" ? 0.26 : 0.09 + 0.51 * seed))
+      .add(
+        new Vector3(
+          0,
+          (tree.species === "birch" ? -0.09 : 0.21) - 0.64 * seed,
+          0,
+        ),
+      )
       .normalize();
     const forward = Vector3.Lerp(
       axis,
       extended,
-      0.16 + 0.84 * Math.sqrt(maturity),
+      tree.species === "pine" ? 0.52 : 0.16 + 0.84 * Math.sqrt(maturity),
     ).normalize();
     let lateral = Vector3.Cross(leaf.normal, extended);
     if (lateral.lengthSquared() < 1e-8) {
@@ -311,7 +333,7 @@ function updateLeaves(
     matrix.setTranslation(attachment.subtract(offset));
     matrix.copyToArray(matrices, visibleCount * 16);
 
-    // The two leaves at a node share the last sampled exposure.
+    // All leaf sites at a node share the last sampled exposure.
     const sample = state.display;
     const light = sample?.values[sample.slots.size * 8 + 4 * i + 1];
     const exposure = state.settings.exposure ? (light ?? -1) : 0.8;

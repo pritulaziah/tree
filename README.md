@@ -1,7 +1,11 @@
-# Maple
+# Tree growth simulation
 
-Watch a maple grow from a single shoot and explore how light shapes
-its crown in an interactive 3D simulation.
+Watch a tree grow from a single shoot and explore how light shapes its crown.
+
+Choose **Maple**, **Oak**, **Birch** or **Scots pine** in
+**Parameters → Simulation → Species**. Switching species starts a new
+seedling with that species' growth settings. The seed, playback speed,
+camera mode and light conditions carry over. Maple is the reference tree.
 
 Each new shoot competes for light, space and a share of the tree's
 resources. Leaves shade the buds below them. Shoots turn toward
@@ -25,7 +29,7 @@ The simulation runs in your browser and needs no account.
 
 ## Try a light experiment
 
-1. Let the maple develop a crown. In summer, open **Parameters → Layers**
+1. Let the tree develop a crown. In summer, open **Parameters → Layers**
    and enable **Exposure**. Orange leaves receive more light than blue ones.
    Gray marks sites without a reading from the last growth step.
 2. Under **Light**, increase **Light absorption** while the tree grows.
@@ -45,13 +49,14 @@ type a value and press Enter.
 - Drag to orbit, right-drag to pan and scroll to zoom. **Camera → Follow**
   keeps your relative zoom and pan as the tree grows. Choose **Free** to
   keep a fixed view through growth and resets.
-- **Frame Tree** fits the maple from the current angle. **Reset View**
+- **Frame Tree** fits the tree from the current angle. **Reset View**
   also restores the starting angle. Neither changes the camera mode.
 - Use **Pause** to inspect the tree. Drag the timeline or select a season
   to preview the current tree at that time of year. **Resume** returns
   to the season where you paused. A preview leaves growth and age unchanged.
-- Under **Parameters → Appearance**, toggle **Detailed leaf material** to
-  compare raised veins, surface sheen and backlighting on the same leaves.
+- Under **Parameters → Appearance**, use **Bark relief** to adjust how
+  strongly light catches the bark. **Detailed leaf material** controls
+  vein relief, sheen and backlighting. Pause to compare the same view.
 - Zoom in on a shoot tip in winter to see the closed bud scales. Preview
   early spring to see the scales on active buds open around the green tip.
 - **Parameters → Layers → Buds** adds diagnostic markers over the model.
@@ -72,18 +77,20 @@ bare. Each season lasts a quarter of the year.
 | 2× | 7.5 s | 7 min 30 s |
 | 4× | 3.75 s | 3 min 45 s |
 
-In spring, the maple draws on stored energy to open buds and extend
+In spring, the tree draws on stored energy to open buds and extend
 shoots. New shoots increase the amount of wood needed along their path
 back to the root. The trunk and branches thicken gradually, with the
 highest growth rate in summer. New branches stop forming
-in autumn as the leaves turn and drop. In winter, the tree ages and uses
+in autumn. Maple, oak and birch shed their leaves. Scots pine keeps
+needles on fine shoots. Its counter shows tufts of needles.
+In winter, the tree ages and uses
 a little stored energy. Its branches and trunk stay the same size.
 Opening leaves and thickening wood both consume stored energy. If the tree
 runs out of energy while bare, it cannot open new leaves to recover.
 
 The model uses average seasonal light. It peaks in early summer and
 falls to zero by winter. Only open leaves collect energy and shade
-the shoots below. Seasonal lighting casts shadows on the maple and beneath it.
+the shoots below. Seasonal lighting casts shadows on the tree and beneath it.
 Those shadows only affect the image. The Exposure layer displays the
 light sampled by the growth model.
 Changing light availability leaves the scene bright enough to inspect.
@@ -122,10 +129,9 @@ Changing light availability leaves the scene bright enough to inspect.
 
 ### Future ideas
 
-- [ ] Choose species before starting a run. Keep maple as the reference and
-  explore oak, birch, willow, pine and spruce. Group bud arrangement, habit,
-  dominance, light response, bark, leaves and geometry by species. Consider
-  editable presets once two species work with the same clock.
+- [x] Compare maple, oak, birch and Scots pine using the same clock.
+- [ ] Calibrate crown proportions and growth over time for each species.
+  Explore willow, spruce and editable presets.
 - [ ] Explore optional sunrise and sunset independent of growth speed.
 - [ ] Add a cinematic orbit and a camera that follows a picked branch or bud.
   Handle lost selections on reset.
@@ -134,11 +140,19 @@ Changing light availability leaves the scene bright enough to inspect.
 
 Climate, detailed roots and ecosystems have no scheduled release.
 
-## Bark textures
+## Procedural materials
 
-The renderer uses local WebP copies of the color and normal maps from
-[Bark Brown 02](https://polyhaven.com/a/bark_brown_02) by Rob Tuytel,
-available under [CC0](https://polyhaven.com/license).
+The browser generates bark, leaves and needles locally without downloading
+images. A seed gives the bark a repeatable pattern. Thin shoots start smooth.
+As the stem thickens, the grain and relief become more pronounced.
+
+- Maple has fine cracks and a mottled gray-brown surface.
+- Oak develops deep vertical furrows between broad ridges.
+- Birch has dark horizontal marks on pale bark.
+- Scots pine has copper-colored plates with peeling scales.
+
+Zoom in during summer to see veins following the outline of each broadleaf.
+Pine needles have lengthwise shading and stay green through winter.
 
 ## License
 

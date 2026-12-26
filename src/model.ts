@@ -1,5 +1,6 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 
+import type { Species } from "./species";
 import { TICKS_PER_YEAR } from "./time";
 
 export { Vector3, Vector3 as V };
@@ -78,6 +79,8 @@ export interface Leaf {
   /** Open area used for both shading and energy capture. */
   area: number;
   side: number;
+  /** Rotation about the branch relative to the first bud, in radians. */
+  offset?: number;
 }
 
 export interface Attractor {
@@ -86,6 +89,7 @@ export interface Attractor {
 }
 
 export interface Tree {
+  species: Species;
   runId: number;
   tick: number;
   revision: number;
@@ -97,8 +101,13 @@ export interface Tree {
   points: Attractor[];
 }
 
-export function initialTree(seed: number, runId: number): Tree {
+export function initialTree(
+  seed: number,
+  runId: number,
+  species: Species = "maple",
+): Tree {
   return {
+    species,
     seed,
     runId,
     tick: 0,

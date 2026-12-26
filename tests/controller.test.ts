@@ -229,3 +229,22 @@ test.each([0, 4294967295])(
     expect(c.state.settings.rate).toBe(0);
   },
 );
+
+test("switching species discards a pending tick and restores the selected growth settings", async () => {
+  const { controller, finish } = pending();
+  controller.send({ type: "Speed", value: 2 });
+  controller.send({ type: "Edit", values: { angle: 33, intensity: 0.8 } });
+  controller.send({ type: "Edit", values: { species: "birch" } });
+  const birch = controller.state.tree;
+  expect(birch).toMatchObject({ species: "birch", runId: 2, tick: 0 });
+  expect(controller.state.settings).toMatchObject({
+    speed: 2,
+    intensity: 0.8,
+    angle: 38,
+  });
+  await finish();
+  expect(controller.state.tree).toBe(birch);
+  expect(birch.tick).toBe(0);
+  controller.send({ type: "Edit", values: { species: "maple" } });
+  expect(controller.state.settings.angle).toBe(defaults.angle);
+});

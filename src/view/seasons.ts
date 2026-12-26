@@ -32,5 +32,11 @@ export function leafAppearance(state: Snapshot, leaf: Leaf) {
   const age =
     tree.tick - tree.segments[leaf.segmentId - 1].birthTick + fraction;
   const maturity = state.previewing ? unfolding : Math.min(unfolding, age / 8);
-  return { seed, maturity, release, area, visible: season < 0.75 && area > 0 };
+  return {
+    seed,
+    maturity,
+    release,
+    area,
+    visible: (tree.species === "pine" || season < 0.75) && area > 0,
+  };
 }

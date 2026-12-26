@@ -34,7 +34,8 @@ Follow a single growth step through the application.
    [Phenology](src/phenology.ts) defines seasonal light, growth rates and the
    opening schedule for each leaf. Growth uses the destination tick.
    The next GPU dispatch receives only leaves with positive open area.
-   Change species defaults in [maple.ts](src/maple.ts).
+   Change growth presets in [species.ts](src/species.ts). Shared settings
+   and validation live in [maple.ts](src/maple.ts).
 4. [Tree geometry](src/view/tree.ts) and [environment](src/view/environment.ts)
    display committed state. [Seasons](src/view/seasons.ts) samples the same
    opening schedule at the displayed phase. Previewing another season
@@ -44,7 +45,18 @@ Follow a single growth step through the application.
    Simulation changes go through the controller and camera actions go
    directly to the orbit controls. Keep the frame loop outside React.
 
-## Render the maple
+## Compare species
+
+The controller starts a new run when the species changes and discards
+pending results from the old tree. Compare crowns with a fixed seed and
+age. Maple has opposite lateral buds. Oak and birch alternate their buds.
+Scots pine forms a whorl of four buds every third new leader node. Each
+pine foliage site represents one tuft for energy, shade and rendering.
+Tufts retain their funded area through winter while growth and income
+stop. These rules illustrate contrasting habits and need calibration
+before comparing dimensions with measured trees.
+
+## Render the tree
 
 The visible tree and its shadow pass share wood, leaf and bud geometry.
 [Projection](src/view/projection.wgsl) maps the tree to a
@@ -62,9 +74,9 @@ reproduce the same pose without changing tree state.
 
 [Leaf relief](src/view/leafTexture.ts) builds one 512 × 512 RGBA8 map
 per scene. Red and green encode the vein slopes and blue stores vein
-density. Keep the five main veins aligned with the blade coordinates.
-The mip chain costs about 1.33 MiB. Both appearance modes keep the map
-resident so switching materials only changes a shader uniform.
+density. Switching species replaces the blade geometry on the same mesh
+and updates the existing relief texture. The needle shader bypasses vein
+sampling. The map with mipmaps uses about 1.33 MiB.
 
 [Bud instances](src/view/buds.ts) follow living sites on the interpolated
 wood. Active buds swell in early spring according to their funding. Dormant
@@ -73,9 +85,33 @@ buds may be covered by thickening bark. The opening stage drives the same
 vertex motion for color and depth. These visual cues never spend credit
 or change the biological state.
 
-[Materials](src/view/materials.ts) imports two local 1024 × 1024
-WebP textures for the bark. Vite emits them as separate assets outside
-the JavaScript budget. The neutral shadow receiver matches the clear
+[Bark selection](src/view/bark.ts) reuses one 1024 × 1024 RGBA8 storage
+texture. A species or seed change schedules a [compute pass](src/view/bark.wgsl)
+before rendering. Only the last selection in a frame needs a dispatch.
+Generate mipmaps on the same encoder after the pass.
+
+Tune the fractal Brownian motion (fBm) layer in each species'
+[`barkDetail` profile](src/species.ts). Frequency sets the initial noise
+cells per metre. Each octave rotates the sampling grid, multiplies frequency
+by lacunarity and multiplies weight by gain. Amplitude scales the normalized
+sum. Keep at least two texels per cell in the finest octave along the
+longer side of the tile. Fine pores vary independently of this layer.
+
+Keep the two 16-byte rows of `BarkParams` aligned with the upload in
+`bark.ts`. The first holds the species ID, octave count and seed offset.
+The second holds frequency, amplitude, lacunarity and gain.
+
+RGB carries pigment and alpha encodes surface height from −2 to +6 mm.
+The fragment shader derives the local slope from filtered height and
+blends in mature bark as circumference increases. U wraps around each
+axis and V follows the branch in metres. Tile dimensions, species IDs and noise live in
+[surface.common.wgsl](src/view/surface.common.wgsl).
+
+The two maps with mipmaps use about 6.67 MiB across all species, excluding
+shadows, geometry and other GPU allocations. The pine shader ignores the
+shared vein map. No species switch needs image requests or GPU readback.
+
+The neutral shadow receiver matches the clear
 color. It needs no sky, landscape geometry or ground textures.
 
 ## Inspect a local scene

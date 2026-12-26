@@ -574,3 +574,80 @@ test("bud scales follow live sites, opposite directions and seasonal previews", 
     engine.dispose();
   }
 });
+
+test("species switch changes bud arrangement and foliage in place across winters", async () => {
+  const scene = await openScene(document.createElement("canvas"));
+  const engine = scene.getEngine() as WebGPUEngine;
+  const controller = new Controller(new Fields(engine), defaults);
+  const draw = createTreeView(scene);
+  const environment = createEnvironment(scene);
+  const leaves = scene.getMeshByName("Leaves") as Mesh;
+  const geometry = new Set<number>();
+  const shared = [...scene.textures];
+  expect(shared.map((map) => map.name).sort()).toEqual([
+    "Bark pigment and height",
+    "Canopy depth",
+    "Leaf relief",
+  ]);
+
+  try {
+    for (const species of ["maple", "oak", "birch", "pine", "maple"] as const) {
+      controller.send({ type: "Edit", values: { species } });
+      controller.send({ type: "Advance", value: 3 });
+      await new Promise<void>((resolve, reject) => {
+        const stop = controller.subscribe(({ status, error }) => {
+          if (error || status === "Paused") {
+            stop();
+            if (error) {
+              reject(Error(error));
+            } else {
+              resolve();
+            }
+          }
+        });
+      });
+
+      const { tree } = controller.state;
+      const trunk = tree.segments.filter((segment) => segment.order === 0);
+      const buds = trunk
+        .slice(1, 4)
+        .map(
+          (segment) =>
+            tree.buds.filter(
+              (bud) => bud.lateral && bud.segmentId === segment.id,
+            ).length,
+        );
+      expect(buds).toEqual(
+        species === "pine"
+          ? [0, 0, 4]
+          : species === "maple"
+            ? [2, 2, 2]
+            : [1, 1, 1],
+      );
+      expect(tree.leaves.some((leaf) => leaf.area > 0)).toBe(
+        species === "pine",
+      );
+
+      controller.previewSeason(0.375);
+      environment(controller.state);
+      draw(controller.state);
+      scene.render();
+      await scene.whenReadyAsync();
+      expect(leaves.isEnabled()).toBe(true);
+      geometry.add(leaves.getTotalVertices());
+      expect(scene.textures).toHaveLength(shared.length);
+      expect(shared.every((map) => scene.textures.includes(map))).toBe(true);
+      const relief = shared.find((map) => map.name === "Leaf relief")!;
+      expect(leaves.material!.hasTexture(relief)).toBe(true);
+
+      controller.previewSeason(0.875);
+      draw(controller.state);
+      expect(leaves.isEnabled()).toBe(species === "pine");
+    }
+    expect(geometry.size).toBe(4);
+  } finally {
+    controller.invalidate();
+    controller.fields.dispose();
+    engine.dispose();
+  }
+});

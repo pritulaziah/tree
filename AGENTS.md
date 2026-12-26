@@ -12,7 +12,7 @@
 
 ## Project Overview
 
-Maple is a browser simulation for observing how light and competition
+This project is a browser simulation for observing how light and competition
 shape a growing tree. The observer adjusts conditions in a floating panel
 and can replay a seeded run.
 
@@ -34,17 +34,21 @@ Vitest runs unit tests and uses Playwright for Chromium checks. See
 │   ├── controller.ts     # Clock, commands and publication of snapshots
 │   ├── time.ts           # Biological ticks, playback speeds and seasons
 │   ├── model.ts          # Tree identities and validation
-│   ├── maple.ts          # Species and simulation defaults
+│   ├── maple.ts          # Shared settings and validation
+│   ├── species.ts        # Growth presets and species traits
 │   ├── phenology.ts      # Seasonal light, growth rates and leaf opening
 │   ├── space.ts          # Wood clearance and attraction points
 │   ├── dev/              # Local Inspector and WebGPU memory estimates
 │   ├── gpu/              # Buffer management, dispatch and compute kernels
 │   ├── growth.ts         # Energy allocation and topology
 │   ├── view/             # Geometry, materials, shadows and debug layers
+│   │   ├── bark.ts       # Seeded bark texture and compute dispatch
+│   │   ├── bark.wgsl     # Species pigment and relief generation
 │   │   ├── buds.ts       # Instanced bud scales and seasonal opening
 │   │   ├── camera.ts     # Follow and Free orbit controls
 │   │   ├── leafTexture.ts # Shared vein relief and density map
-│   │   └── seasons.ts    # Seasonal lighting and leaf visibility
+│   │   ├── seasons.ts    # Seasonal lighting and leaf visibility
+│   │   └── surface.common.wgsl # Species IDs and noise for both shader stages
 │   ├── ui/
 │   │   ├── App.tsx        # Overlay lifecycle, theme and shortcuts
 │   │   ├── Hud.tsx        # Tree statistics
@@ -96,10 +100,11 @@ Vitest runs unit tests and uses Playwright for Chromium checks. See
 - Sample light for dormant buds independently of their right to claim space.
   Keep attraction points clear of whole stems. At most one developing lateral
   per axis receives new funding on a tick, including after shade recovery.
-- Keep opposite buds paired and transport their orientation along bends.
+- Keep maple buds paired, oak and birch buds alternate and pine whorls
+  on the leader. Transport bud orientation along bends.
   Apply the selected branch angle to new shoots and bound steering turns.
   Test collisions beyond shared collars and bound futile retries.
-- Match displayed blade area to open area. Use the same attachment and
+- Match blade or needle tuft area to open area. Use the same attachment and
   visibility rules for the canopy, shadow and leaf counter.
 - Reject out-of-range settings before publication. Exercise boundary values,
   zero light, no attractors, multiple seeds and mature crowns. Check trends

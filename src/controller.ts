@@ -1,4 +1,5 @@
 import { validSettings, type Settings } from "./maple";
+import { isSpecies, speciesProfiles } from "./species";
 import { initialTree, type Tree } from "./model";
 import { refill, woodClearance } from "./space";
 import { grow } from "./growth";
@@ -52,7 +53,7 @@ export class Controller {
     if (!validSettings(settings)) {
       throw new RangeError("Invalid simulation settings");
     }
-    const tree = initialTree(settings.seed, 1);
+    const tree = initialTree(settings.seed, 1, settings.species);
     this.state = {
       previous: tree,
       tree,
@@ -188,6 +189,7 @@ export class Controller {
     state.previous = state.tree = initialTree(
       state.settings.seed,
       state.tree.runId + 1,
+      state.settings.species,
     );
     state.display = null;
     state.season = 0;
@@ -205,9 +207,20 @@ export class Controller {
 
   private applySettings(command: Extract<Command, { type: "Edit" | "Speed" }>) {
     const state = this.state;
+    const edits =
+      command.type === "Edit" ? command.values : { speed: command.value };
+    const species = edits.species ?? state.settings.species;
+    if (!isSpecies(species)) {
+      return false;
+    }
+
+    // Reset only species-specific controls. The seed, environment, playback
+    // and camera remain comparable across successive runs.
+    const changed = species !== state.settings.species;
     const next = {
       ...state.settings,
-      ...(command.type === "Edit" ? command.values : { speed: command.value }),
+      ...(changed ? speciesProfiles[species].growth : {}),
+      ...edits,
     };
 
     if (!validSettings(next)) {
@@ -215,6 +228,10 @@ export class Controller {
     }
 
     state.settings = next;
+    if (changed) {
+      this.reset(false);
+      return true;
+    }
 
     // A submitted tick already owns its settings. Edits apply to the next free tick.
     this.history.push({

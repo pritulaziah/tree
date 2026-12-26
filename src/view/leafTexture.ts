@@ -1,6 +1,8 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import type { Species } from "../species";
+import { bladeProfile } from "./leaf";
 
 const size = 512;
 type Point = [number, number];
@@ -41,7 +43,7 @@ const lobes: { tip: Point; teeth: Point[] }[] = [
   },
 ];
 
-function drawVeins(ctx: OffscreenCanvasRenderingContext2D) {
+function drawVeins(ctx: OffscreenCanvasRenderingContext2D, species: Species) {
   // Map blade coordinates to texels, leaving padding around the petiole.
   const scale = size / 1.44;
   ctx.setTransform(scale, 0, 0, scale, size / 2, scale * 0.33);
@@ -57,6 +59,39 @@ function drawVeins(ctx: OffscreenCanvasRenderingContext2D) {
     ctx.stroke();
   }
 
+  if (species === "oak" || species === "birch") {
+    // A central rib sends paired veins toward lobe and serration tips.
+    const profile = bladeProfile(species);
+    for (const [i, [width, z]] of profile.entries()) {
+      if (
+        i < 2 ||
+        i === profile.length - 1 ||
+        width < profile[i - 1][0] ||
+        width < profile[i + 1][0]
+      ) {
+        continue;
+      }
+      const start = Math.max(0.01, z - width * 0.58);
+      for (const side of [-1, 1]) {
+        const x = side * width;
+        stroke([0, start], [x, z], 0.0048, 178);
+        for (let j = 1; j < 7; j++) {
+          const t = j / 8;
+          const y = start + (z - start) * t;
+          stroke(
+            [x * t, y],
+            [x * (t + 0.13), y + (j % 2 ? 0.062 : -0.024)],
+            0.0019,
+            108,
+          );
+        }
+      }
+    }
+    for (let i = 0; i < 25; i++) {
+      stroke([0, i * 0.043], [0, (i + 1) * 0.043], 0.013 - 0.00044 * i, 255);
+    }
+    return;
+  }
   for (const side of [-1, 1]) {
     for (const { tip, teeth } of lobes) {
       const [x, y] = [side * tip[0], tip[1]];
@@ -109,10 +144,10 @@ function drawVeins(ctx: OffscreenCanvasRenderingContext2D) {
   }
 }
 
-export function createLeafTexture(scene: Scene) {
+function leafPixels(species: Species) {
   const canvas = new OffscreenCanvas(size, size);
   const ctx = canvas.getContext("2d", { alpha: false })!;
-  drawVeins(ctx);
+  drawVeins(ctx, species);
   const pixels = ctx.getImageData(0, 0, size, size).data;
 
   // Bake slopes into RG and leave vein density in B. Read only B so the
@@ -126,8 +161,19 @@ export function createLeafTexture(scene: Scene) {
     pixels[i + 1] = 128 + dy * 0.46;
   }
 
+  return new Uint8Array(pixels.buffer);
+}
+
+export function updateLeafTexture(texture: RawTexture, species: Species) {
+  // Needles use a longitudinal shader and never sample the blade map.
+  if (species !== "pine") {
+    texture.update(leafPixels(species));
+  }
+}
+
+export function createLeafTexture(scene: Scene) {
   const texture = RawTexture.CreateRGBATexture(
-    new Uint8Array(pixels.buffer),
+    leafPixels("maple"),
     size,
     size,
     scene,
@@ -135,7 +181,7 @@ export function createLeafTexture(scene: Scene) {
     false,
     Texture.TRILINEAR_SAMPLINGMODE,
   );
-  texture.name = "Maple leaf relief";
+  texture.name = "Leaf relief";
   texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
   return texture;
 }

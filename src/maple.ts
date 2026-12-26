@@ -1,3 +1,4 @@
+import { isSpecies, speciesProfiles, type Species } from "./species";
 import { PLAYBACK_SPEEDS } from "./time";
 
 export const defaults = {
@@ -6,11 +7,8 @@ export const defaults = {
 
   // Branch angle in degrees and internode length in metres.
   rate: 1,
-  angle: 45,
-  length: 0.12,
-  dominance: 0.6,
-  light: 0.6,
-  up: 0.35,
+  species: "maple" as Species,
+  ...speciesProfiles.maple.growth,
 
   // Sample open space between the inner and outer radii (metres).
   radius: 0.6,
@@ -67,6 +65,7 @@ export function validSeed(seed: number) {
 
 export function validSettings(settings: Settings) {
   if (
+    !isSpecies(settings.species) ||
     !validSeed(settings.seed) ||
     !PLAYBACK_SPEEDS.some((speed) => speed === settings.speed) ||
     settings.kill >= settings.radius
@@ -79,7 +78,7 @@ export function validSettings(settings: Settings) {
     if (typeof value !== typeof defaults[key]) {
       return false;
     }
-    if (key === "speed" || key === "seed" || typeof value === "boolean") {
+    if (key === "speed" || key === "seed" || typeof value !== "number") {
       continue;
     }
     const [min, max] = ranges[key as RangeSetting];

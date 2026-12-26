@@ -109,6 +109,17 @@ test("season preview, speed and camera controls survive hiding the overlay", asy
       .find((button) => button.textContent === "Reset")!
       .click();
     expect(controller.state.settings.seed).toBe(123);
+
+    const species = document.querySelector<HTMLSelectElement>(
+      'select[aria-label="Species"]',
+    )!;
+    expect(Array.from(species.options, (option) => option.textContent)).toEqual(
+      ["Maple", "Oak", "Birch", "Scots pine"],
+    );
+    species.value = "pine";
+    species.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(controller.state.tree.species).toBe("pine");
+    expect(controller.state.settings).toMatchObject({ seed: 123, speed: 2 });
     expect(camera.mode).toBe("Free");
   } finally {
     stop();

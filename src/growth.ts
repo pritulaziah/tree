@@ -14,16 +14,12 @@ import {
   type Bud,
   type Segment,
 } from "./model";
+import { speciesProfiles } from "./species";
 import { rad, type Settings } from "./maple";
 import { siblingsOverlap } from "./space";
 import { TICKS_PER_YEAR } from "./time";
 import type { Summary } from "./gpu/steering";
-import {
-  FULL_LEAF_AREA,
-  leafOpening,
-  seasonalRates,
-  type SeasonalRates,
-} from "./phenology";
+import { leafOpening, seasonalRates, type SeasonalRates } from "./phenology";
 
 const TWIG_RADIUS = 0.003;
 
@@ -121,8 +117,11 @@ function extend(tree: Tree, source: Bud, axis: Vector3, settings: Settings) {
     variation(tree.seed, source.id, tree.tick, purpose);
 
   const order = parent.order + Number(source.lateral);
+  const lateralScale =
+    tree.species === "pine" ? 0.66 : tree.species === "birch" ? 0.72 : 1;
   const length =
     settings.length *
+    (order ? lateralScale : 1) *
     (0.85 + 0.3 * random(0)) *
     Math.max(0.62, 1 - order * 0.08);
 
@@ -150,8 +149,15 @@ function extend(tree: Tree, source: Bud, axis: Vector3, settings: Settings) {
   source.state = "Spent";
   source.credit -= 1;
 
-  // Successive pairs of maple buds rotate a quarter turn around the stem.
-  const angle = parent.angle + Math.PI / 2 + 0.19 * (random(1) - 0.5);
+  // Opposite maple pairs alternate at right angles. Broadleaf singles
+  // spiral around the stem, and pine whorls rotate between tiers.
+  const turn =
+    tree.species === "maple"
+      ? Math.PI / 2
+      : tree.species === "pine"
+        ? Math.PI / 4
+        : 137.5 * rad;
+  const angle = parent.angle + turn + 0.19 * (random(1) - 0.5);
   const segmentId = tree.segments.length + 1;
   tree.segments.push({
     id: segmentId,
@@ -180,7 +186,9 @@ function shootDirection(
     return source.axis;
   }
   if (order === 0) {
-    return axis.add(Vector3.Up().scale(2.4)).normalize();
+    return axis
+      .add(Vector3.Up().scale(speciesProfiles[tree.species].leaderBias))
+      .normalize();
   }
 
   // Keep enough inertia to connect consecutive turns while letting the
@@ -197,6 +205,18 @@ function shootDirection(
       segment = previous;
     }
     direction.y *= 1 - 0.54 * Math.exp(-distance / 0.48);
+  }
+
+  // Bend only the new internode. Previously committed wood stays fixed.
+  if (tree.species === "oak") {
+    const sway = variation(tree.seed, source.id, parent.birthTick, 18) - 0.5;
+    direction.addInPlace(parent.frame.scale(sway * 0.65));
+    direction.y *= order === 1 ? 0.86 : 1.0;
+  } else if (tree.species === "birch") {
+    // The scaffold rises initially. Fine, unsupported shoots hang down.
+    direction.y -= order === 1 ? 0.13 : 0.52;
+  } else if (tree.species === "pine") {
+    direction.y *= order === 1 ? 0.5 : 0.78;
   }
 
   // The GPU limits its proposal before the scaffold bias is applied.
@@ -238,26 +258,64 @@ function attachBudsAndLeaves(
 
   addBud(direction, false);
 
-  // Rotate the pair in the inherited frame without switching world axes.
-  const tangent = tree.segments[segmentId - 1].frame;
-  const right = tangent
-    .scale(Math.cos(angle))
-    .add(Vector3.Cross(direction, tangent).scale(Math.sin(angle)));
+  const segment = tree.segments[segmentId - 1];
+  const tangent = segment.frame;
+  const across = Vector3.Cross(direction, tangent);
+  const radial = (offset: number) =>
+    tangent
+      .scale(Math.cos(angle + offset))
+      .add(across.scale(Math.sin(angle + offset)));
   const branchAngle = settings.angle * rad;
-
-  for (const side of [-1, 1]) {
+  function lateral(right: Vector3) {
     addBud(
       direction
         .scale(Math.cos(branchAngle))
-        .add(right.scale(side * Math.sin(branchAngle)))
+        .add(right.scale(Math.sin(branchAngle)))
         .normalize(),
       true,
     );
+  }
 
+  const species = tree.species;
+  if (species === "maple") {
+    const right = radial(0);
+    lateral(right.scale(-1));
+    lateral(right);
+  } else if (species === "pine" && segment.order === 0) {
+    // Count leader nodes independently of how many side branches grew.
+    let level = 0;
+    for (
+      let node = segment;
+      node.parentId;
+      node = tree.segments[node.parentId - 1]
+    ) {
+      level++;
+    }
+    if (level % 3 === 0) {
+      for (let i = 0; i < 4; i++) {
+        lateral(radial((i * Math.PI) / 2));
+      }
+    }
+  } else {
+    lateral(radial(0));
+  }
+
+  // A leaf site models one blade or one spray of needles. Keep maple's
+  // opposite leaf order stable for seeded replays.
+  const count = speciesProfiles[species].leavesPerNode;
+  for (let i = 0; i < count; i++) {
+    const side = species === "maple" && i === 0 ? -1 : 1;
+    const offset =
+      species === "maple"
+        ? 0
+        : (i * 2 * Math.PI) / count +
+          (variation(tree.seed, segmentId, i, 17) - 0.5) * 0.46;
+    const right = radial(offset);
     tree.leaves.push({
       id: tree.leaves.length + 1,
       segmentId,
       side,
+      offset,
       capacity: 0,
       area: 0,
       normal: Vector3.Up()
@@ -300,19 +358,34 @@ function growthBudget(
   return Math.min(tree.reserve, capacity);
 }
 
-function branchVigor(parent: Segment, bud: Bud, axisLength: number) {
+function branchVigor(
+  parent: Segment,
+  bud: Bud,
+  axisLength: number,
+  tree: Tree,
+) {
   if (parent.order === 0) {
     // As the leader rises, more of the budget goes to the crown.
-    return bud.lateral ? 1.2 : 1 / (1 + (parent.tip.y / 1.55) ** 4);
+    const leaderHeight = speciesProfiles[tree.species].leaderHeight;
+    const continuation = 1 / (1 + (parent.tip.y / leaderHeight) ** 4);
+    if (tree.species === "pine") {
+      // Finish multiple lateral shoots at each tier before it ages out.
+      return bud.lateral ? 4.6 : 1.7 * continuation;
+    }
+    return bud.lateral ? 1.2 : continuation;
   }
 
   if (parent.order === 1) {
     // As a primary limb extends, gradually favor forks over its tip.
-    const forkProgress = Math.max(0, Math.min(1, (axisLength - 8) / 5));
+    const reach = tree.species === "maple" ? 8 : 5;
+    const forkProgress = Math.max(0, Math.min(1, (axisLength - reach) / 5));
+    if (tree.species === "birch" || tree.species === "pine") {
+      return bud.lateral ? 1.7 + forkProgress : 1.65 - 1.2 * forkProgress;
+    }
     return bud.lateral ? 0.5 + forkProgress : 2.45 - forkProgress * 2;
   }
 
-  return bud.lateral ? 0.35 : 1.23;
+  return bud.lateral ? (tree.species === "maple" ? 0.35 : 0.76) : 1.23;
 }
 
 // Follow continuations of the same order. A fork has its own apex, even
@@ -398,7 +471,8 @@ function measureDemand(
   >();
   const years = tree.tick / TICKS_PER_YEAR;
   // Young leaders gradually become able to support side shoots.
-  const maturity = years ** 3 / (years ** 3 + 2.8 ** 3);
+  const maturity =
+    years ** 3 / (years ** 3 + speciesProfiles[tree.species].branchingAge ** 3);
 
   for (const [index, sample] of summary.buds.entries()) {
     const bud = tree.buds[sample.id - 1];
@@ -408,7 +482,7 @@ function measureDemand(
     const i = bud.segmentId - 1;
     const parent = tree.segments[i];
     const weight =
-      (sample.demand * branchVigor(parent, bud, lengths[i])) /
+      (sample.demand * branchVigor(parent, bud, lengths[i], tree)) /
       (1 + 0.35 * parent.order);
     if (!bud.lateral) {
       weights[index] = bud.credit < 1 ? weight : 0;
@@ -549,6 +623,7 @@ function fundTissues(tree: Tree, rates: SeasonalRates) {
 
   // Count one pipe of twig cross section per internode. Passing the full
   // load down the tree lets even a distant fork affect the base this tick.
+  const profile = speciesProfiles[tree.species];
   const pipes = new Uint32Array(tree.segments.length).fill(1);
   const radialGrowth = new Float64Array(tree.segments.length);
   const leafGrowth = new Float64Array(tree.leaves.length);
@@ -565,7 +640,7 @@ function fundTissues(tree: Tree, rates: SeasonalRates) {
     // extra support, which fades over the first 0.6 m of trunk height.
     const taper =
       segment.order === 0 ? 1 + 0.2 * Math.exp(-segment.tip.y / 0.6) : 1;
-    const target = TWIG_RADIUS * Math.sqrt(pipes[i]) * taper;
+    const target = TWIG_RADIUS * Math.sqrt(pipes[i]) * taper * profile.support;
     const radius =
       segment.radius +
       0.06 * rates.thickening * Math.max(0, target - segment.radius);
@@ -588,9 +663,12 @@ function fundTissues(tree: Tree, rates: SeasonalRates) {
   // energy each spring, including when a site reopens after winter.
   for (const [i, leaf] of tree.leaves.entries()) {
     const parent = tree.segments[leaf.segmentId - 1];
-    const live = livingSegments.has(parent.id) && parent.radius < 0.018;
+    // Needle tufts persist across winters on fine wood. As a shoot
+    // thickens its old needles recede, leaving the scaffold exposed.
+    const limit = tree.species === "pine" ? 0.012 : 0.018;
+    const live = livingSegments.has(parent.id) && parent.radius < limit;
     leaf.capacity = live
-      ? Math.min(FULL_LEAF_AREA, leaf.capacity + 0.0006)
+      ? Math.min(profile.leafArea, leaf.capacity + 0.0006)
       : Math.max(0, leaf.capacity - 0.0002);
     const target =
       leaf.capacity * leafOpening(tree, leaf, rates.phase).fraction;

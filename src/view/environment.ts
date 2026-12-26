@@ -5,6 +5,7 @@ import { Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { sceneMaterials } from "./materials";
 import type { Snapshot } from "../controller";
+import { speciesProfiles } from "../species";
 import { seasonalDirection } from "./seasons";
 
 export function createEnvironment(
@@ -40,6 +41,9 @@ export function createEnvironment(
       +settings.exposure,
     );
 
+    const species = speciesProfiles[state.tree.species].shaderId;
+    materials.wood.setFloat("species", species);
+    materials.leaf.setFloat("species", species);
     materials.leaf.setFloat("leafMaterial", Number(settings.leafMaterial));
 
     let height = 0.14;

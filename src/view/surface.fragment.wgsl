@@ -11,6 +11,7 @@ varying organData: vec4f;
 
 uniform season: f32;
 uniform style: vec3f;
+uniform species: f32;
 uniform cameraPosition: vec3f;
 
 var canopyDepth: texture_2d<f32>;
@@ -48,50 +49,34 @@ fn sunlight(point: vec3f, incidence: f32) -> f32 {
     return sum / 16.0;
 }
 
-fn hash(point: vec2f) -> f32 {
-    var seed = fract(vec3f(point.xyx) * 0.1031);
-    seed += dot(seed, seed.yzx + 33.33);
-    return fract((seed.x + seed.y) * seed.z);
-}
-
-// Smoothly interpolate the four corners of the current noise cell.
-fn noise(point: vec2f) -> f32 {
-    let fraction = fract(point);
-    let weight = fraction * fraction * (3.0 - 2.0 * fraction);
-    let cell = floor(point);
-
-    let lower = mix(hash(cell), hash(cell + vec2f(1, 0)), weight.x);
-    let upper = mix(hash(cell + vec2f(0, 1)), hash(cell + 1.0), weight.x);
-    return mix(lower, upper, weight.y);
-}
-
 #ifdef WOOD
 var barkSampler: sampler;
 var bark: texture_2d<f32>;
-var barkNormalSampler: sampler;
-var barkNormal: texture_2d<f32>;
 
 fn woodColor(point: vec3f, uv: vec2f, normal: vec3f, light: f32) -> vec3f {
-    // Recover the local bark frame from mesh derivatives. The U coordinate
-    // wraps once around the trunk, V follows distance along each branch.
+    // U wraps once around the axis. V follows the chord lengths in metres.
+    // Recover circumference from the local UV frame even on sloping limbs.
     let dx = dpdx(point);
     let dy = dpdy(point);
     let du = dpdx(uv);
     let dv = dpdy(uv);
-    let orientation = sign(du.x * dv.y - du.y * dv.x);
-    let along = (dy * du.x - dx * dv.x) * orientation;
-    let across = cross(along, normal);
-    let tangent = across * inverseSqrt(max(1e-20, dot(across, across)));
-    let bitangent = cross(normal, tangent);
-    let coords = uv * vec2f(1.0, 1.35);
-    let base = textureSample(bark, barkSampler, coords).rgb;
-    let bump = textureSample(barkNormal, barkNormalSampler, coords).xy * 2.0 - 1.0;
-    // Thin shoots have a smoother, warmer skin than the lower trunk.
-    let circumference = length(dx * dv.y - dy * du.y) / max(1e-12, abs(du.x * dv.y - du.y * dv.x));
-    let maturity = smoothstep(0.025, 0.24, circumference);
-    let strength = uniforms.style.x * (0.24 + 0.76 * maturity);
-    let n = normalize(normal + strength * (tangent * bump.x + bitangent * bump.y));
-    let pigment = mix(mix(vec3f(0.51, 0.365, 0.19), vec3f(0.39, 0.31, 0.24), maturity), base, min(1.0, strength * 1.2));
+    let det = abs(du.x * dv.y - du.y * dv.x);
+    let circumference = length(dx * dv.y - dy * du.y) / max(1e-12, det);
+    let maturity = smoothstep(0.025, 0.22, circumference);
+
+    let sample = textureSample(bark, barkSampler, uv * vec2f(1.0, 1.0 / BARK_TILE.y));
+    let shoot = vec3f(0.48, 0.34, 0.19);
+    let pigment = mix(shoot, sample.rgb, 0.13 + 0.87 * maturity);
+
+    // Recover a surface gradient in world space from the filtered height.
+    // One alpha unit spans 8 mm. The constant height offset cancels out.
+    let height = sample.a * BARK_DEPTH;
+    let r1 = cross(dy, normal);
+    let r2 = cross(normal, dx);
+    let area = dot(dx, r1);
+    let gradient = (r1 * dpdx(height) + r2 * dpdy(height)) * sign(area) / max(abs(area), 1e-12);
+    let n = normalize(normal - gradient * uniforms.style.x * maturity);
+
     let ambient = vec3f(0.37, 0.43, 0.52) * (0.84 + 0.22 * n.y);
     let direct = vec3f(1.42, 1.28, 1.05) * light * max(0.0, dot(n, uniforms.solar));
     let contact = 0.62 + 0.38 * smoothstep(0.0, 0.07 * uniforms.scale, point.y);
@@ -136,8 +121,27 @@ fn leafColor(uv: vec2f, data: vec4f, normal: vec3f, axis: vec3f, viewDir: vec3f,
     let variation = data.x;
     let maturity = data.y;
     let exposure = select(data.z, 0.8, data.z < 0.0);
+    if (uniforms.species == PINE) {
+        // A tuft's UVs run from sheath to tip. Keep the waxy blue-green
+        // needles through winter, with a lighter flush on young shoots.
+        let incidence = abs(dot(normal, uniforms.solar));
+        let mature = mix(vec3f(0.08, 0.245, 0.154), vec3f(0.26, 0.43, 0.19), variation);
+        let needle = mix(vec3f(0.49, 0.62, 0.14), mature, maturity);
+        let grain = 0.91 + 0.09 * abs(uv.x) + 0.11 * uv.y;
+        let dye = needle * (0.62 + 0.55 * uv.y) * mix(1.0, grain, uniforms.leafMaterial);
+        let scattered = vec3f(0.38, 0.47, 0.57) * (0.53 + 0.61 * exposure);
+        let rim = pow(max(0.0, 1.0 - abs(dot(viewDir, normal))), 3.0);
+        return dye * dye * (scattered + light * (0.37 + incidence + 0.34 * uniforms.style.y))
+            + vec3f(0.008, 0.016, 0.013) * rim * light * uniforms.leafMaterial;
+    }
+
     let pigmentNoise = noise(uv * 9.0 + variation) * 0.12 + noise(uv * 60.0) * 0.05;
-    let tint = mix(vec3f(0.14, 0.30, 0.065), vec3f(0.40, 0.53, 0.115), variation);
+    var tint = mix(vec3f(0.14, 0.30, 0.065), vec3f(0.40, 0.53, 0.115), variation);
+    if (uniforms.species == BIRCH) {
+        tint = mix(vec3f(0.25, 0.42, 0.063), vec3f(0.53, 0.65, 0.12), variation);
+    } else if (uniforms.species == OAK) {
+        tint = mix(vec3f(0.16, 0.28, 0.071), vec3f(0.33, 0.43, 0.10), variation);
+    }
     let spring = mix(vec3f(0.47, 0.61, 0.15), tint, maturity * smoothstep(0.08, 0.29, uniforms.season));
 
     // Color develops from the margins toward the petiole before release.
@@ -146,7 +150,13 @@ fn leafColor(uv: vec2f, data: vec4f, normal: vec3f, axis: vec3f, viewDir: vec3f,
     let gold = vec3f(0.94, 0.60, 0.045);
     // Decouple the final hue from the date so red leaves can fall late.
     let scarlet = mix(vec3f(0.69, 0.075, 0.028), gold, fract(variation * 13.0));
-    let pigment = mix(spring, mix(gold, scarlet, autumn * autumn), autumn);
+    var fall = mix(gold, scarlet, autumn * autumn);
+    if (uniforms.species == BIRCH) {
+        fall = mix(vec3f(0.87, 0.54, 0.022), vec3f(1.0, 0.81, 0.10), variation);
+    } else if (uniforms.species == OAK) {
+        fall = mix(vec3f(0.48, 0.19, 0.042), vec3f(0.86, 0.44, 0.075), variation);
+    }
+    let pigment = mix(spring, fall, autumn);
     var surface = normal;
     var blade = pigment * (0.88 + 1.5 * pigmentNoise);
     var thickness = 1.0;
@@ -178,7 +188,7 @@ fn leafColor(uv: vec2f, data: vec4f, normal: vec3f, axis: vec3f, viewDir: vec3f,
         thickness = (1.21 - 0.37 * tissue) * (1.0 - rib * 0.76);
         sheen = select(1.15, 0.38, underside) * (1.0 - rib * 0.66);
         glossPower = mix(18.0, 44.0, tissue);
-    } else {
+    } else if (uniforms.species == MAPLE) {
         blade += veins(uv) * vec3f(0.16, 0.13, 0.055);
     }
     let stem = (1.0 - smoothstep(0.010, 0.016, abs(uv.x))) * (1.0 - smoothstep(-0.04, 0.0, uv.y));
