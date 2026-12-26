@@ -78,9 +78,9 @@ bare. Each season lasts a quarter of the year.
 | 4× | 3.75 s | 3 min 45 s |
 
 In spring, the tree draws on stored energy to open buds and extend
-shoots. New shoots increase the amount of wood needed along their path
-back to the root. The trunk and branches thicken gradually, with the
-highest growth rate in summer. New branches stop forming
+shoots. Longer shoots and more open leaf area increase the amount of
+support needed along their path back to the root. The trunk and branches
+thicken gradually, with the highest growth rate in summer. New branches stop forming
 in autumn. Maple, oak and birch shed their leaves. Scots pine keeps
 needles on fine shoots. Its counter shows tufts of needles.
 In winter, the tree ages and uses
@@ -98,47 +98,46 @@ Changing light availability leaves the scene bright enough to inspect.
 ## Documentation
 
 - [Development](DEVELOPMENT.md) covers setup, builds and tests.
+- [Calibration](reports/calibration.md) compares trunk proportions, bark and GPU work across species.
 - [Growth checks](reports/growth.md) cover stem taper, branching and apical dominance.
 - [Earlier validation report](reports/maple.md) records historical performance.
 - [Agent instructions](AGENTS.md) describe the repository workflow.
 
 ## TODO
 
-### Simulation and rendering
+### Controls and rendering
 
-- [ ] Keep the last valid seed visible on invalid input. Check blank, fractional,
-  negative and out-of-range values and both unsigned 32-bit endpoints.
-- [ ] Compare crown width, height of the first limb and lateral growth across
-  seeds at low and high canopy absorption.
-- [ ] Check how internode length and leaf area affect trunk support. Calibrate
-  the slowdown in mature trees and the loss of persistently shaded shoots.
-- [ ] Review forks and leaf attachments up close. Save reproducible camera
-  positions for gaps or intersections.
-- [x] Soften ground shadows and check summer and autumn leaf silhouettes.
-- [ ] Explore how branch weight affects bending.
-- [x] Show sampled exposure independently of leaf area and income.
+- [ ] Keep the current tree's seed visible while the Seed field contains an
+  invalid draft. Add browser tests for blank, fractional, negative and
+  out-of-range values, plus the valid endpoints 0 and 4294967295.
+- [ ] Inspect forks and leaf attachments on all four species. Record the
+  species, seed, age, season and camera pose for any gaps or intersections.
+
+### Growth and light
+
+- [ ] Review the slowdown after year 40 against the
+  [four-species measurements](reports/calibration.md).
+- [ ] Compare low and high light absorption using the same seeds and ages.
+  Measure crown width, height of the first limb and lateral growth.
+- [ ] Check how long shaded buds stay dormant, when they recover and when
+  they die. Calibrate these thresholds against canopy light and reserves.
 
 ### Performance
 
-- [ ] Compare CPU growth, GPU compute and readback at 1× and 4× on the same
-  full summer crown. Consider a Worker if CPU work is a bottleneck.
-- [ ] Profile dense attractor scans as the crown grows. Compare spatial
-  indexing if the scan becomes a bottleneck.
-- [x] Enforce the startup budget, keep Parameters lazy and exclude Inspector
-  from production.
+- [ ] Repeat the summer measurements on integrated graphics. Compare
+  spatial indexing if dense attractor scans become a bottleneck.
 
-### Future ideas
+### Ideas for later
 
-- [x] Compare maple, oak, birch and Scots pine using the same clock.
-- [ ] Calibrate crown proportions and growth over time for each species.
-  Explore willow, spruce and editable presets.
-- [ ] Explore optional sunrise and sunset independent of growth speed.
+- [ ] Explore how branch weight affects bending.
 - [ ] Add a cinematic orbit and a camera that follows a picked branch or bud.
   Handle lost selections on reset.
 - [ ] Explain a selected bud's light, growth credit and limiting factor.
 - [ ] Explore pruning, leader removal and light barriers in a gardening mode.
+- [ ] Explore editable species presets.
 
-Climate, detailed roots and ecosystems have no scheduled release.
+The current scope covers four species and seasonal light. Additional species,
+day and night cycles, climate, detailed roots and ecosystems are on hold.
 
 ## Procedural materials
 

@@ -28,6 +28,11 @@ Follow a single growth step through the application.
    [Transmission](src/gpu/transmission.wgsl) scans the canopy from top
    to bottom. [Exposure](src/gpu/exposure.wgsl) applies seasonal light
    and compares adjacent cells to find brighter openings.
+   The axes buffer starts with living bud headings. One row per wood
+   segment follows, with the first open leaf slot and the exclusive end
+   slot in XY. [Reduction](src/gpu/reduction.wgsl) sums each range in
+   attachment order. It reads four point owners at a time and ignores
+   lanes beyond the live point count.
    Keep [shared WGSL declarations](src/gpu/common.wgsl) aligned with
    the CPU buffer layout.
 3. [Growth](src/growth.ts) allocates resources and updates the tree.
@@ -55,6 +60,20 @@ pine foliage site represents one tuft for energy, shade and rendering.
 Tufts retain their funded area through winter while growth and income
 stop. These rules illustrate contrasting habits and need calibration
 before comparing dimensions with measured trees.
+
+### Check trunk support
+
+Each segment contributes `0.65 × length / 0.10 + 0.35 × area / 0.024`
+to the load carried by itself and its ancestors. Length is the chord in
+metres. Area is the open foliage in square metres at the start of the
+tick. A reference shoot is 10 cm long with two 120 cm² leaves.
+The weights set visual proportions and are not measured constants.
+
+The target radius scales with the square root of the accumulated load,
+the species support factor and the lower stem taper. Only positive
+increments are funded, with the same budget fraction for wood volume
+and new leaf area. Leaf fall cannot shrink existing wood. See the
+[calibration runs](reports/calibration.md) for the matched comparisons.
 
 ## Render the tree
 
@@ -103,8 +122,13 @@ The second holds frequency, amplitude, lacunarity and gain.
 
 RGB carries pigment and alpha encodes surface height from −2 to +6 mm.
 The fragment shader derives the local slope from filtered height and
-blends in mature bark as circumference increases. U wraps around each
-axis and V follows the branch in metres. Tile dimensions, species IDs and noise live in
+blends in mature bark as circumference increases. Wood uses a three-float
+UV attribute with angular fraction, distance along the axis and ring
+circumference. Both lengths are in metres. The shader converts angular
+fraction to arc length, then blends the last 14% of the wrap into the
+next copy to close fractional repeats. Both sampler axes must repeat.
+Clamping V stretches the last row beyond the first 72 cm.
+Tile dimensions, species IDs and noise live in
 [surface.common.wgsl](src/view/surface.common.wgsl).
 
 The two maps with mipmaps use about 6.67 MiB across all species, excluding
