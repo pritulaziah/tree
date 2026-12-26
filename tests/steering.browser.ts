@@ -54,6 +54,20 @@ test("no claims keeps finite axis", async () => {
   expect(axis.y).toBeGreaterThan(0.819);
 });
 
+test("a shorter point list ignores stale owners in the final group", async () => {
+  const t = initialTree(42, 1);
+  t.points = Array.from({ length: 8 }, (_, i) => ({
+    id: i + 1,
+    position: new Vector3(i < 5 ? 0.22 : -0.22, 0.32, 0),
+  }));
+  const first = await sample(fields, t, defaults);
+  t.points.length = 5;
+  const next = await sample(fields, t, defaults);
+  expect(next.buds[0].axis.x).toBeGreaterThan(first.buds[0].axis.x);
+  const result = await fields.read("freeSpace", 4);
+  expect(result[3]).toBe(5);
+});
+
 test("a mirrored canopy steers the same bud toward each opening", async () => {
   for (const side of [-1, 1]) {
     const shaded = initialTree(1, 1);

@@ -148,17 +148,27 @@ export class Fields {
       await this.waitForTimestampSlots();
     }
 
-    // Share two arrays between the bud and leaf passes. Both start with all
-    // living buds, including dormant buds that could receive light again.
+    // Keep dormant buds in the exposure pass so they can recover.
     this.buds = tree.buds.filter(living);
     const budCount = this.buds.length;
     // Empty attachment sites keep their IDs on the CPU. A bare crown
     // contributes neither shade nor photosynthetic income to the grid.
     const leaves = tree.leaves.filter((leaf) => leaf.area > 0);
+    // New attachment sites normally arrive in segment order. Keep each
+    // segment's leaves contiguous even for a reordered input snapshot.
+    if (
+      leaves.some(
+        (leaf, i) => i > 0 && leaf.segmentId < leaves[i - 1].segmentId,
+      )
+    ) {
+      leaves.sort((a, b) => a.segmentId - b.segmentId);
+    }
     const leafCount = leaves.length;
     const total = budCount + leafCount;
     const positions = new Float32Array(Math.max(4, 4 * total));
-    const axes = new Float32Array(positions.length);
+    // The reduction pass reads one [start, end) range per wood segment
+    // after the bud headings. Bare segments keep the empty range [0, 0).
+    const axes = new Float32Array(4 * (budCount + tree.segments.length));
 
     // Keep the origin centered horizontally and leave two spare cells per side.
     let extent = 5;
@@ -167,19 +177,20 @@ export class Fields {
       const tip = tree.segments[organ.segmentId - 1].tip;
       extent = Math.max(extent, Math.abs(tip.x), Math.abs(tip.z), tip.y / 2);
 
-      // The fourth position lane stores bud ID or leaf area. The fourth axis
-      // lane maps leaves to segments. A negative slot excludes a bud from
-      // ownership without removing its exposure or its readback slot.
       tip.toArray(positions, 4 * i);
-      positions[4 * i + 3] = "area" in organ ? organ.area : organ.id;
-      ("axis" in organ
-        ? budHeading(tree, organ, settings.angle)
-        : organ.normal
-      ).toArray(axes, 4 * i);
-      axes[4 * i + 3] =
-        "lateral" in organ && !canClaimSpace(tree, organ)
-          ? -1
-          : organ.segmentId - 1;
+      if ("area" in organ) {
+        positions[4 * i + 3] = organ.area;
+        const offset = 4 * (budCount + organ.segmentId - 1);
+        if (axes[offset + 1] === 0) {
+          axes[offset] = i;
+        }
+        axes[offset + 1] = i + 1;
+      } else {
+        positions[4 * i + 3] = organ.id;
+        budHeading(tree, organ, settings.angle).toArray(axes, 4 * i);
+        // Ineligible buds retain their exposure and readback slots.
+        axes[4 * i + 3] = canClaimSpace(tree, organ) ? organ.segmentId - 1 : -1;
+      }
     }
 
     // Only the number of distinct cells matters here, so omit the grid origin offset.

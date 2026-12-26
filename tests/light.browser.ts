@@ -61,6 +61,18 @@ test("a vertical column attenuates light once per overlying layer", async () => 
   );
 });
 
+test("segment income preserves interleaved leaves and ignores closed sites", async () => {
+  const tree = canopy(0.3, 0.8, 1.3);
+  tree.leaves[1].area = 0;
+  tree.leaves.push({ ...tree.leaves[0], id: 4, area: 0.01 });
+  const result = await sample(fields, tree, { ...defaults, shade: false });
+  const clear = seasonalLight(yearPhase(1));
+  expect(result.income[0]).toBe(0);
+  expect(result.income[1]).toBeCloseTo(0.035 * clear, 6);
+  expect(result.income[2]).toBe(0);
+  expect(result.income[3]).toBeCloseTo(0.025 * clear, 6);
+});
+
 test("self-shading and absorption control canopy transmission", async () => {
   const tree = canopy(0.8);
   const at = async (absorption: number, shade = true) =>
